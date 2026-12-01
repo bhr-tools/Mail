@@ -7,6 +7,7 @@
 import { api } from '../api.js';
 import { h, icon } from '../dom.js';
 import { openModal, toast } from '/kit/js/overlay.js';
+import { dateField, dayText } from '/kit/js/datefield.js';
 import { isMobile } from '../dom.js';
 import { PERIODS, emptyForm, fromQuery, hasCriteria, toQuery } from '../search-query.js';
 import { ROLE_LABELS, folderLabel, isCustom } from './sidebar.js';
@@ -22,6 +23,11 @@ function accountId(app, value) {
   const v = value.toLowerCase();
   return app.state.accounts.find((a) => a.id.toLowerCase() === v || a.name.toLowerCase() === v)?.id ?? value;
 }
+
+const today = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -77,33 +83,50 @@ export function openSearchPage(app, { query = '' } = {}) {
   const stateChips = h('div', { class: 'search-chips' });
   const periodSwitch = h('div', { class: 'segmented' });
   // Precise dates: one day, or a range when the second day is set too.
-  const dayInput = (label) => h('input', { type: 'date', class: 'input search-day', attrs: { 'aria-label': label } });
-  const startDay = dayInput('Day, or first day');
-  const endDay = dayInput('Last day (optional)');
+  // No mail comes from the future: a day to come typed without its year (the
+  // kit reads "22/10" as the next 22 October) is taken as last year's. A day
+  // picked in the calendar (open while it reports) is kept as picked.
+  const dayField = (label) => {
+    const field = dateField({
+      label, placeholder: label,
+      onChange: (d) => {
+        if (d && d > today() && !document.querySelector('.date-popover')) field.value = d.endsWith('-02-29') ? `${+d.slice(0, 4) - 1}-02-28` : `${+d.slice(0, 4) - 1}${d.slice(4)}`;
+        readDates();
+      },
+    });
+    // Kit workaround: leaving the field reads its text again, and "Thu 22 Oct"
+    // (this year's, shown without the year) became next year's. The day is
+    // read here instead, and the field's own blur skipped when it is shown.
+    field.el.addEventListener('blur', (ev) => {
+      if (field.input.value === dayText(field.value)) ev.stopPropagation();
+    }, true);
+    return field;
+  };
+  const startDay = dayField('Day, or first day');
+  const endDay = dayField('Last day (optional)');
   const datesHint = h('span', { class: 'search-hint search-dates-hint' });
   const datesRow = h('div', { class: 'search-dates' },
-    h('span', { class: 'search-field' }, icon('calendar')), startDay, h('span', { class: 'search-hint' }, 'to'), endDay, datesHint);
+    h('span', { class: 'search-field' }, icon('calendar')), startDay.el, h('span', { class: 'search-hint' }, 'to'), endDay.el, datesHint);
   let datesShown = !!(form.after || form.before);
   const fillDates = () => {
     startDay.value = form.after;
     endDay.value = form.before === form.after ? '' : form.before;
-    endDay.min = form.after;
     datesHint.textContent = !form.after && !form.before ? 'Pick a day, or two for a range'
       : form.after && !endDay.value ? 'Just this day' : '';
     datesRow.hidden = !datesShown;
   };
   const readDates = () => {
-    form.after = startDay.value;
-    // The last day left empty: the first day alone.
-    form.before = endDay.value && endDay.value >= startDay.value ? endDay.value : startDay.value;
-    if (!startDay.value) form.before = endDay.value;
+    const start = startDay.value;
+    const end = endDay.value;
+    form.after = start;
+    // The last day left empty, or before the first: the first day alone.
+    form.before = end && end >= start ? end : start;
+    if (!start) form.before = end;
     form.period = '';
     fillDates();
     drawPeriods();
     search();
   };
-  startDay.addEventListener('change', readDates);
-  endDay.addEventListener('change', readDates);
   const contacts = h('datalist', { id: 'search-contacts' });
   // People, not dates: next to the periods, a bare "From … To …" read as a
   // date range.
@@ -208,8 +231,7 @@ export function openSearchPage(app, { query = '' } = {}) {
       fillDates();
       drawPeriods();
       search();
-      startDay.focus();
-      try { startDay.showPicker(); } catch { /* not every browser */ }
+      startDay.el.querySelector('.date-button').click();
     },
   }, 'Dates'));
 
@@ -251,7 +273,7 @@ export function openSearchPage(app, { query = '' } = {}) {
         redrawFilters();
         search();
       },
-    }, f.color ? h('span', { class: 'account-dot' }) : null, f.label, icon('close'))));
+    }, f.color ? h('span', { class: 'account-dot' }) : null, h('span', { class: 'chip-label' }, f.label), icon('close'))));
     summary.hidden = !filters.length && !count.textContent;
   };
 
@@ -292,7 +314,8 @@ export function openSearchPage(app, { query = '' } = {}) {
       },
     });
     filtersPage.el.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' && ev.target.matches('input, select')) {
+      // Not in a day field: Enter there reads the day typed, the second may come next.
+      if (ev.key === 'Enter' && ev.target.matches('input:not(.date-input), select')) {
         ev.preventDefault();
         filtersPage.close();
       }

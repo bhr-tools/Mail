@@ -320,16 +320,29 @@ def desktop(browser):
     expect(hits).to_have_count(1)
     # Precise dates: the kickoff is 40 days old; one day, then a range.
     day = lambda n: (datetime.date.today() - datetime.timedelta(days=n)).isoformat()
+    # The kit's day fields (never a native date input): "Dates" opens the
+    # calendar of the first one; a day typed is read on Enter.
     filters.get_by_role("button", name="Dates").click()
     expect(filters.locator(".search-dates")).to_contain_text("Pick a day")
-    filters.get_by_label("Day, or first day").fill(day(40))
+    expect(page.locator(".date-popover")).to_be_visible()
+    assert filters.locator("input[type=date]").count() == 0
+    page.keyboard.press("Escape")
+    expect(page.locator(".date-popover")).to_have_count(0)
+    expect(filters).to_be_visible()
+    first, last = filters.get_by_label("Day, or first day"), filters.get_by_label("Last day (optional)")
+    first.fill(day(40)); first.press("Enter")
     expect(hits).to_have_count(1)
     expect(filters.locator(".search-dates")).to_contain_text("Just this day")
-    filters.get_by_label("Day, or first day").fill(day(39))
+    first.fill(day(39)); first.press("Enter")
     expect(hits).to_have_count(0)
-    filters.get_by_label("Day, or first day").fill(day(45))
-    filters.get_by_label("Last day (optional)").fill(day(35))
+    first.fill(day(45)); first.press("Enter")
+    last.fill(day(35)); last.press("Enter")
     expect(hits).to_have_count(1)
+    # The calendar picks a day too: the last of the month shown.
+    last.locator("xpath=following-sibling::button").click()
+    page.locator(".date-popover .cal-day:not(.outside)").last.click()
+    expect(page.locator(".date-popover")).to_have_count(0)
+    expect(last).not_to_have_value("")
     shot(page, "search-dates")
     filters.get_by_role("button", name="Any time").click()
     expect(filters.locator(".search-dates")).to_be_hidden()
@@ -535,7 +548,11 @@ def phone(browser):
     shot(page, "08c-phone-search")
     page.locator(".filters-button").tap()
     page.locator(".filters-page").get_by_role("button", name="Dates").tap()
-    page.locator(".filters-page").get_by_label("Day, or first day").fill("2026-03-02")
+    # The calendar comes up as a sheet; a day tapped fills the first field.
+    expect(page.locator(".date-popover.sheet")).to_be_visible()
+    page.locator(".date-popover .cal-day:not(.outside)", has_text="2").first.tap()
+    expect(page.locator(".date-popover")).to_have_count(0)
+    expect(page.locator(".filters-page").get_by_label("Day, or first day")).not_to_have_value("")
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth"), "dates wider than the phone"
     shot(page, "08d-phone-search-dates")
     page.locator(".filters-page").get_by_role("button", name="Any time").tap()
