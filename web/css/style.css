@@ -19,7 +19,6 @@ select.input { cursor: pointer; }
 .checkbox input { width: 16px; height: 16px; accent-color: var(--accent); }
 .addy-account { padding: 3px 0; color: var(--text); }
 .addy-address { overflow: hidden; color: var(--text-dim); text-overflow: ellipsis; white-space: nowrap; }
-.addy-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
 .segmented {
   display: inline-flex;
@@ -42,7 +41,7 @@ select.input { cursor: pointer; }
 
 
 /* ==========================================================================
-   Status bar, FAB, toast
+   Status bar, toast
    ========================================================================== */
 
 .statusbar {
@@ -67,7 +66,6 @@ select.input { cursor: pointer; }
 .status-position { font-family: "JetBrains Mono", ui-monospace, monospace; }
 .status-help { color: inherit; font-size: inherit; }
 
-.fab { display: none; }
 
 /* Picker (folders) */
 .modal.picker { width: min(600px, 100%); align-self: flex-start; margin-top: 10dvh; }
@@ -619,9 +617,6 @@ select.compose-input { cursor: pointer; }
   body.in-folder .menu-toggle { display: inline-flex; flex-basis: 100%; justify-content: flex-start; gap: 2px; width: auto; height: 32px; margin-left: -6px; color: var(--accent); font-size: var(--fs-lg); }
   .thread-list { padding-bottom: calc(var(--tabbar-h) + 90px + env(safe-area-inset-bottom)); }
   body.reading .tabbar { display: none; }
-  /* An account tab with a long name: cut, never over its neighbours. */
-  .tabbar .tab { min-width: 0; }
-  .tabbar .tab-label { max-width: 100%; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .reader-pane { display: none; }
   body.reading .list-pane { display: none; }
   body.reading .reader-pane { display: flex; }
@@ -657,23 +652,8 @@ select.compose-input { cursor: pointer; }
   .reply-bar kbd, .body-switch kbd, .images-banner kbd { display: none; }
 
   .statusbar { display: none; }
-  .fab {
-    position: fixed;
-    right: 20px;
-    bottom: calc(var(--tabbar-h) + 16px + env(safe-area-inset-bottom));
-    z-index: 950;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 56px;
-    height: 56px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--on-accent);
-    box-shadow: var(--shadow);
-  }
-  .fab .icon svg { width: 22px; height: 22px; stroke-width: 2.25; }
-  body.has-modal .fab, body.show-folders .fab, body.reading .fab { display: none; }
+  /* The kit's round + (nav.css); not over the folders or a mail. */
+  body.show-folders .fab, body.reading .fab { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,7 +7,7 @@
 import { api } from '../api.js';
 import { h, icon } from '../dom.js';
 import { openModal, toast } from '/kit/js/overlay.js';
-import { dateField, dayText } from '/kit/js/datefield.js';
+import { dateField } from '/kit/js/datefield.js';
 import { isMobile } from '../dom.js';
 import { PERIODS, emptyForm, fromQuery, hasCriteria, toQuery } from '../search-query.js';
 import { ROLE_LABELS, folderLabel, isCustom } from './sidebar.js';
@@ -23,11 +23,6 @@ function accountId(app, value) {
   const v = value.toLowerCase();
   return app.state.accounts.find((a) => a.id.toLowerCase() === v || a.name.toLowerCase() === v)?.id ?? value;
 }
-
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-};
 
 const dayLabel = (d) => new Date(`${d}T00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -82,26 +77,9 @@ export function openSearchPage(app, { query = '' } = {}) {
   const folderSelect = h('select', { class: 'input search-select', attrs: { 'aria-label': 'Folder' } });
   const stateChips = h('div', { class: 'search-chips' });
   const periodSwitch = h('div', { class: 'segmented' });
-  // Precise dates: one day, or a range when the second day is set too.
-  // No mail comes from the future: a day to come typed without its year (the
-  // kit reads "22/10" as the next 22 October) is taken as last year's. A day
-  // picked in the calendar (open while it reports) is kept as picked.
-  const dayField = (label) => {
-    const field = dateField({
-      label, placeholder: label,
-      onChange: (d) => {
-        if (d && d > today() && !document.querySelector('.date-popover')) field.value = d.endsWith('-02-29') ? `${+d.slice(0, 4) - 1}-02-28` : `${+d.slice(0, 4) - 1}${d.slice(4)}`;
-        readDates();
-      },
-    });
-    // Kit workaround: leaving the field reads its text again, and "Thu 22 Oct"
-    // (this year's, shown without the year) became next year's. The day is
-    // read here instead, and the field's own blur skipped when it is shown.
-    field.el.addEventListener('blur', (ev) => {
-      if (field.input.value === dayText(field.value)) ev.stopPropagation();
-    }, true);
-    return field;
-  };
+  // Precise dates: one day, or a range when the second day is set too. No
+  // mail comes from the future: a day typed without its year is the last one gone.
+  const dayField = (label) => dateField({ label, placeholder: label, past: true, onChange: () => readDates() });
   const startDay = dayField('Day, or first day');
   const endDay = dayField('Last day (optional)');
   const datesHint = h('span', { class: 'search-hint search-dates-hint' });

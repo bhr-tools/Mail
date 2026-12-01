@@ -18,8 +18,9 @@ export function openAddySettings(app) {
     input: h('input', { type: 'checkbox', checked: current.accounts.includes(a.id) }),
     account: a,
   }));
-  const submit = h('button', { type: 'submit', class: 'button primary' }, 'Save');
-  const form = h('form', { class: 'auth-form addy-form' },
+  const submit = h('button', { type: 'submit', class: 'button primary', attrs: { form: 'addy-form' } }, 'Save');
+  const cancel = h('button', { type: 'button', class: 'button', onclick: () => modal.close() }, 'Cancel');
+  const form = h('form', { id: 'addy-form', class: 'auth-form addy-form' },
     h('p', { class: 'dialog-message' },
       'Send from an alias: in the composer, write to people by their usual address and choose the alias. The message goes through addy.io, which shows the alias instead of your address. These accounts never send from their own address.'),
     error,
@@ -27,10 +28,7 @@ export function openAddySettings(app) {
     h('div', { class: 'field' },
       h('span', { class: 'field-label' }, 'Accounts verified on addy.io'),
       boxes.map((b) => h('label', { class: 'checkbox addy-account' }, b.input,
-        h('span', null, b.account.name), h('span', { class: 'addy-address' }, b.account.address)))),
-    h('div', { class: 'addy-actions' },
-      h('button', { type: 'button', class: 'button', onclick: () => modal.close() }, 'Cancel'),
-      submit));
+        h('span', null, b.account.name), h('span', { class: 'addy-address' }, b.account.address)))));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     error.hidden = true;
@@ -46,7 +44,7 @@ export function openAddySettings(app) {
       submit.disabled = false;
     }
   });
-  const modal = openModal({ title: 'addy.io aliases', body: form, className: 'dialog' });
+  const modal = openModal({ title: 'addy.io aliases', body: form, footer: [cancel, submit], className: 'dialog' });
   return modal;
 }
 

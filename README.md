@@ -25,7 +25,7 @@ Press `?` in the app to show the cheatsheet.
 | `Ctrl+d` / `Ctrl+u` | Scroll the conversation down / up |
 | `J` / `K` | Next / previous folder of the sidebar, as in aerc |
 | `+` | Fold / unfold the account: inbox only, or every folder |
-| `&` `é` `"` `'` | Each account |
+| `&` `é` `"` `'` (the digit keys) | Each account |
 | `A` | Done: archive |
 | `d` (or `#`) | Trash |
 | `I` | Back to the inbox |
