@@ -85,7 +85,7 @@ export function openSearchPage(app, { query = '' } = {}) {
   const endDay = dayField('Last day (optional)');
   const datesHint = h('span', { class: 'search-hint search-dates-hint' });
   const datesRow = h('div', { class: 'search-dates' },
-    h('span', { class: 'search-field' }, icon('calendar')), startDay.el, h('span', { class: 'search-hint' }, 'to'), endDay.el, datesHint);
+    startDay.el, h('span', { class: 'search-hint' }, 'to'), endDay.el, datesHint);
   let datesShown = !!(form.after || form.before);
   const fillDates = () => {
     startDay.value = form.after;
@@ -434,6 +434,13 @@ export function openSearchPage(app, { query = '' } = {}) {
     later();
   });
 
+  // Computers: three fixed lines (where, when, who), whatever the width or
+  // the filters in use: the quick toggles on the left, then the fields, all
+  // starting on the same column. Showing the dates moves nothing else.
+  const filterLine = (name, toggles, iconName, fields) => h('div', { class: 'filter-line', dataset: { line: name } },
+    h('div', { class: 'filter-toggles' }, toggles),
+    h('div', { class: 'filter-pick' }, iconName && h('span', { class: 'filter-icon' }, icon(iconName)), fields));
+
   // Phones: the filters on a page of their own (the Filters button), the
   // ones in use as chips. Computers: the filters right under the field.
   const phone = isMobile();
@@ -445,12 +452,11 @@ export function openSearchPage(app, { query = '' } = {}) {
         h('div', { class: 'picker-search' }, icon('search'), input),
         phone ? filtersButton : count),
       phone ? summary : h('div', { class: 'search-filters' },
-        several ? accountChips : null,
-        h('label', { class: 'search-field' }, icon('folder'), folderSelect),
-        stateChips,
-        periodSwitch,
-        datesRow,
-        h('div', { class: 'search-people' }, h('span', { class: 'search-field' }, icon('person')), fromInput, toInput, contacts)),
+        // One account: the folder comes first, no hole on the left.
+        several ? filterLine('where', accountChips, 'folder', folderSelect) : filterLine('where', folderSelect),
+        filterLine('when', periodSwitch, 'calendar', datesRow),
+        filterLine('who', stateChips, 'person', h('div', { class: 'search-people' }, fromInput, toInput)),
+        contacts),
       list,
     ],
   });

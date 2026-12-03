@@ -120,13 +120,35 @@ select.input { cursor: pointer; }
 .filter-badge:empty { display: none; }
 /* Computers: the filters right under the field. */
 .search-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 14px;
-  padding: 10px var(--inset);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 24px;
+  padding: 12px var(--inset);
   border-bottom: 1px solid var(--border);
 }
+/* One line: the toggles, then an icon and the fields, on shared columns. */
+.filter-line { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; }
+.filter-toggles, .filter-pick { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.filter-icon { display: inline-flex; flex-shrink: 0; color: var(--text-dim); }
+.filter-icon svg { width: 16px; height: 16px; }
+/* Every control of the bar has the height of the segmented control. */
+.search-filters .search-chip { height: 32px; border-radius: 16px; }
+.search-filters .search-select,
+.search-filters .search-person,
+.search-filters .search-dates .date-input { height: 32px; }
+.search-filters .search-chips { flex-wrap: nowrap; }
+.search-filters .search-select { flex: 0 1 240px; min-width: 0; }
+.search-filters .search-people { flex: 1; flex-wrap: nowrap; max-width: 420px; min-width: 0; }
+.search-filters .search-person { flex: 1 1 0; width: auto; min-width: 0; }
+.search-filters .search-dates { flex: 1; flex-wrap: nowrap; max-width: 420px; min-width: 0; }
+.search-filters .search-dates .date-field { flex: 1 1 0; width: auto; min-width: 0; }
+/* No dates asked: no calendar icon alone (its place is kept). */
+.filter-pick:has(> .search-dates[hidden]) > .filter-icon { visibility: hidden; }
+/* On, not bold: a toggle that grows would push the fields' column. */
+.search-filters .search-chip.on { font-weight: inherit; }
+.search-filters .segmented button.active { font-weight: 500; }
+/* The placeholders say it: no hint beside the days on a computer. */
+.search-filters .search-dates-hint { display: none; }
 /* Phones: the filters in use, under the field; a tap drops one. */
 .search-summary { display: flex; align-items: center; gap: 8px; padding: 10px var(--inset) 0; }
 .search-summary[hidden] { display: none; }
@@ -164,7 +186,6 @@ select.input { cursor: pointer; }
 .search-chip.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--text); font-weight: 600; }
 .search-chip.on[class*="acc-"] { border-color: var(--acc); background: color-mix(in srgb, var(--acc) 16%, transparent); }
 .search-chip .account-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); }
-.search-field { display: inline-flex; align-items: center; gap: 6px; color: var(--text-dim); }
 .search-select { width: auto; max-width: 260px; height: 30px; padding: 0 8px; font-size: 0.82rem; }
 .search-people { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .search-dates { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
@@ -203,7 +224,7 @@ select.input { cursor: pointer; }
   /* One day field per line: "Fri 12 Dec 2025" does not fit in half the width. */
   .search-dates .date-field { flex: 1 1 100%; }
   .search-dates .date-input { height: 44px; font-size: 16px; }
-  .search-dates > .search-field, .search-dates > .search-hint:not(.search-dates-hint) { display: none; }
+  .search-dates > .search-hint:not(.search-dates-hint) { display: none; }
   .search-dates-hint { flex-basis: 100%; }
   .search-dates-hint:empty { display: none; }
   .search-person { flex: 1; width: auto; min-width: 0; font-size: 16px; }
