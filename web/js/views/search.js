@@ -1,8 +1,9 @@
 // Search: a full-screen page, as in the calendar. Results come as you type;
-// the filters (account, folder, state, period, people) live on a page of
-// their own (the Filters button), the active ones as removable chips under
-// the field. They build the same query string a person could type
-// ("from:camille in:archive newer:30d").
+// the filters (account, folder, state, period, people) sit under the field
+// on a computer; on a phone they live on a page of their own (the Filters
+// button), the active ones as removable chips under the field. They build
+// the same query string a person could type ("from:camille in:archive
+// newer:30d").
 
 import { api } from '../api.js';
 import { h, icon } from '../dom.js';
@@ -433,14 +434,23 @@ export function openSearchPage(app, { query = '' } = {}) {
     later();
   });
 
+  // Phones: the filters on a page of their own (the Filters button), the
+  // ones in use as chips. Computers: the filters right under the field.
+  const phone = isMobile();
   const modal = openModal({
     className: 'search-page',
     body: [
       h('div', { class: 'search-header' },
         h('button', { type: 'button', class: 'icon-button', title: 'Close (Esc)', onclick: () => modal.close() }, icon('chevronLeft')),
         h('div', { class: 'picker-search' }, icon('search'), input),
-        filtersButton),
-      summary,
+        phone ? filtersButton : count),
+      phone ? summary : h('div', { class: 'search-filters' },
+        several ? accountChips : null,
+        h('label', { class: 'search-field' }, icon('folder'), folderSelect),
+        stateChips,
+        periodSwitch,
+        datesRow,
+        h('div', { class: 'search-people' }, h('span', { class: 'search-field' }, icon('person')), fromInput, toInput, contacts)),
       list,
     ],
   });
@@ -455,7 +465,8 @@ export function openSearchPage(app, { query = '' } = {}) {
     } else if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
       ev.preventDefault();
       showInList();
-    } else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON') {
+    } else if (ev.key === 'Enter' && ev.target.tagName !== 'BUTTON' && !ev.target.matches('.date-input')) {
+      // (In a day field, Enter reads the day typed: the field's own.)
       ev.preventDefault();
       if (results[active]) go(results[active]);
       else if (results.length === 1) go(results[0]);

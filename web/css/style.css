@@ -118,7 +118,16 @@ select.input { cursor: pointer; }
 .filters-button.on { border-color: var(--accent); color: var(--text); font-weight: 600; }
 .filter-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--on-accent); font-size: 0.72rem; line-height: 18px; text-align: center; }
 .filter-badge:empty { display: none; }
-/* The filters in use, under the field; a tap drops one. */
+/* Computers: the filters right under the field. */
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px var(--inset);
+  border-bottom: 1px solid var(--border);
+}
+/* Phones: the filters in use, under the field; a tap drops one. */
 .search-summary { display: flex; align-items: center; gap: 8px; padding: 10px var(--inset) 0; }
 .search-summary[hidden] { display: none; }
 .search-active { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
