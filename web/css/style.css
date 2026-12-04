@@ -644,6 +644,7 @@ select.compose-input { cursor: pointer; }
   .list-title .muted { display: block; font-size: var(--fs-md); font-weight: 500; letter-spacing: 0; }
   .list-title .list-account::before { content: none; }
   #search-button { display: none; }
+  #refresh-button { display: none; } /* pull the list down instead, as in every mail app */
   body.in-folder .menu-toggle { display: inline-flex; flex-basis: 100%; justify-content: flex-start; gap: 2px; width: auto; height: 32px; margin-left: -6px; color: var(--accent); font-size: var(--fs-lg); }
   .thread-list { padding-bottom: calc(var(--tabbar-h) + 90px + env(safe-area-inset-bottom)); }
   body.reading .tabbar { display: none; }

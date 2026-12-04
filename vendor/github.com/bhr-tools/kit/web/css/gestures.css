@@ -90,4 +90,5 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
   .pull-hint { display: block; position: relative; height: 0; opacity: 0; }
   .pull-hint span { position: absolute; top: 18px; right: 0; left: 0; color: var(--text-dim); font-size: var(--fs-sm); text-align: center; }
   .pull-hint.ready span { color: var(--accent); font-weight: 600; }
+  .pull-hint.busy span { color: var(--accent); }
 }

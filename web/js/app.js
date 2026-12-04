@@ -1020,10 +1020,11 @@ class App {
     openHelp('Keyboard shortcuts', this.keyTable());
   }
 
-  async syncNow() {
+  async syncNow({ quiet = false } = {}) {
     try {
-      await api.sync();
-      toast('Checking for new mail…');
+      // Pulled: the hint stays long enough to be read.
+      await Promise.all([api.sync(), quiet && new Promise((r) => setTimeout(r, 700))]);
+      if (!quiet) toast('Checking for new mail…');
     } catch (err) {
       toast(err.message, { type: 'error' });
     }
@@ -1158,7 +1159,7 @@ class App {
     $('fab').addEventListener('click', () => this.compose());
     $('search-button').addEventListener('click', () => this.openSearch());
     $('refresh-button').addEventListener('click', () => this.syncNow());
-    pullToRefresh($('thread-list'), $('pull-hint'), () => this.syncNow());
+    pullToRefresh($('thread-list'), $('pull-hint'), () => this.syncNow({ quiet: true })); // the hint says it
     this.bindDrag();
     edgeSwipe($('reader'), () => {
       if (!this.wide()) this.closeReader();
