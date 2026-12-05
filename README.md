@@ -3,7 +3,7 @@
 A minimalist, self-hosted mail client in the spirit of Get Done, Focus and Calendar:
 
 - **Your accounts, one place:** Gmail (with an app password), any IMAP/SMTP server. One account at a time. Your own folders and Gmail labels are there too.
-- **Minimal sidebar:** each account folds to its inbox; unfold it to reach the other folders. Drag an account by its name to reorder the accounts (kept on the server, so every device shows the same order).
+- **Minimal sidebar:** each account folds to its inbox; unfold it to reach the other folders. Drag an account by its name to reorder the accounts (kept on the server, so every device shows the same order). Your own folders are made, renamed, moved and deleted from their menu (right click, or a long press on a phone); drag a folder onto another to put it inside, or onto the account's name to bring it back to the top level (`u` undoes the move).
 - **Images, safely:** HTML mail is shown as designed (on a phone, a layout made for a desktop is scaled down to the width of the screen), in a frame that runs no script and loads nothing from the internet. Remote images, which tell senders when you read, stay hidden until you press `i`, and then go through the server, so senders never see your address. Senders can be trusted for good.
 - **Done means archived:** `A` takes a conversation out of the inbox, `z` brings it back. Actions show at once and reach the server in the background.
 - **Conversations:** the reader always shows the conversation under the cursor, every message unfolded; replies are grouped with the messages they answer, your own answers (from Sent) included. Quotes are folded. A conversation counts as read once it has been shown a second.

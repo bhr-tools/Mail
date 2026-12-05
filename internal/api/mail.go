@@ -202,6 +202,20 @@ func (a *API) renameFolder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"role": role})
 }
 
+// moveFolder puts a folder into another (parent) or at the top.
+func (a *API) moveFolder(w http.ResponseWriter, r *http.Request) {
+	acc, req, ok := a.folderRequest(w, r)
+	if !ok {
+		return
+	}
+	role, err := acc.MoveFolder(req.Role, req.Parent)
+	if err != nil {
+		fail(w, r, serverError(err))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"role": role})
+}
+
 func (a *API) deleteFolder(w http.ResponseWriter, r *http.Request) {
 	acc, req, ok := a.folderRequest(w, r)
 	if !ok {

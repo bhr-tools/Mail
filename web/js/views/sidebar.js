@@ -3,6 +3,7 @@
 // folder, the person's own (Gmail labels) included.
 
 import { h, icon } from '../dom.js';
+import { deferWhileDragging } from '/kit/js/drag.js';
 
 export const ROLES = ['inbox', 'archive', 'sent', 'drafts', 'trash', 'junk'];
 export const ROLE_LABELS = { inbox: 'Inbox', archive: 'Archive', sent: 'Sent', drafts: 'Drafts', trash: 'Trash', junk: 'Spam' };
@@ -60,6 +61,8 @@ export function renderSidebar(app) {
     drag.stale = true;
     return;
   }
+  // Nor while a conversation or a folder is dragged onto its rows.
+  if (deferWhileDragging(() => renderSidebar(app))) return;
   const { accounts, view, search } = app.state;
   const several = accounts.length > 1;
   const nav = document.getElementById('folders');

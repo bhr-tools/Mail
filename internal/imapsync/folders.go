@@ -109,13 +109,54 @@ func (a *Account) RenameFolder(role, name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	return a.renameTo(f, full)
+}
+
+// MoveFolder puts a folder of the person, with the folders inside it, into
+// parent (a role of the person's folders) or at the top (""), and returns
+// its new role.
+func (a *Account) MoveFolder(role, parent string) (string, error) {
+	f, err := a.customFolder(role)
+	if err != nil {
+		return "", err
+	}
+	a.mu.Lock()
+	delim := a.delim
+	a.mu.Unlock()
+	leaf := f.Name
+	if delim != 0 {
+		if i := strings.LastIndexByte(leaf, byte(delim)); i >= 0 {
+			leaf = leaf[i+1:]
+		}
+	}
+	parentName := ""
+	if parent != "" {
+		p, err := a.customFolder(parent)
+		if err != nil {
+			return "", err
+		}
+		if p.Name == f.Name || (delim != 0 && strings.HasPrefix(p.Name, f.Name+string(delim))) {
+			return "", refuse("A folder cannot go inside itself")
+		}
+		parentName = p.Name
+	}
+	full, err := a.fullName(parentName, leaf)
+	if err != nil {
+		return "", err
+	}
+	return a.renameTo(f, full)
+}
+
+// renameTo gives a folder another full name: the server renames the folders
+// inside it too.
+func (a *Account) renameTo(f *db.Folder, full string) (string, error) {
 	if full == f.Name {
-		return role, nil
+		return f.Role, nil
 	}
 	if !strings.EqualFold(full, f.Name) && a.exists(full) {
 		return "", refuse("A folder named %s already exists", full)
 	}
-	err = a.reader.with(func(c *imapclient.Client) error {
+	err := a.reader.with(func(c *imapclient.Client) error {
 		a.listing.Lock()
 		defer a.listing.Unlock()
 		if err := c.Rename(f.Name, full, nil).Wait(); err != nil {
@@ -123,12 +164,16 @@ func (a *Account) RenameFolder(role, name string) (string, error) {
 		}
 		_ = c.Unsubscribe(f.Name).Wait()
 		_ = c.Subscribe(full).Wait()
+		if err := a.renameInside(c, f.Name, full); err != nil {
+			return err
+		}
 		return a.resolveFoldersLocked(c)
 	})
 	if err != nil {
 		return "", err
 	}
-	a.Wake(config.CustomRole(full))
+	// Every folder: those inside it have new names too.
+	a.Wake()
 	a.store.Changed()
 	return config.CustomRole(full), nil
 }
@@ -171,5 +216,40 @@ func (a *Account) DeleteFolder(role string) error {
 		return err
 	}
 	a.store.Changed()
+	return nil
+}
+
+// renameInside moves the folders left under old to under full, for a server
+// whose RENAME does not take them along (RFC 3501 says it should). The
+// shallowest first: renaming it may take its own folders along.
+func (a *Account) renameInside(c *imapclient.Client, old, full string) error {
+	a.mu.Lock()
+	delim := a.delim
+	a.mu.Unlock()
+	if delim == 0 {
+		return nil
+	}
+	prefix := old + string(delim)
+	for range 1000 {
+		list, err := c.List("", prefix+"*", nil).Collect()
+		if err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return nil
+		}
+		child := list[0].Mailbox
+		for _, l := range list[1:] {
+			if strings.Count(l.Mailbox, string(delim)) < strings.Count(child, string(delim)) {
+				child = l.Mailbox
+			}
+		}
+		to := full + child[len(old):]
+		if err := c.Rename(child, to, nil).Wait(); err != nil {
+			return err
+		}
+		_ = c.Unsubscribe(child).Wait()
+		_ = c.Subscribe(to).Wait()
+	}
 	return nil
 }

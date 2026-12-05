@@ -477,6 +477,37 @@ def desktop(browser):
     expect(page.locator(".popover .menu")).to_contain_text("New folder")
     page.keyboard.press("Escape")
 
+    # A folder moved into another from its menu, as GetDone's projects: the
+    # picker lists where it can go; u puts it back.
+    folders(page).filter(has_text="Trips").click(button="right")
+    page.locator(".menu-item", has_text="Move to…").click()
+    expect(page.locator(".picker-input")).to_have_attribute("placeholder", "Move Trips to…")
+    expect(page.locator(".picker-item", has_text="Top level")).to_have_count(0)
+    page.keyboard.type("proj")
+    expect(page.locator(".picker-item")).to_have_text(["Projects", "Projects/Robotics"])
+    page.keyboard.press("Enter")
+    expect(page.locator(".toast")).to_contain_text("Trips moved to Projects")
+    trips = folders(page).filter(has_text="Trips")
+    expect(trips).to_have_attribute("data-role", "folder:Projects/Trips")
+    shot(page, "06d-folder-moved")
+    page.keyboard.press("u")
+    expect(trips).to_have_attribute("data-role", "folder:Trips")
+
+    # Dragged onto its account's header, a folder goes to the top level.
+    robotics = folders(page).filter(has_text="Robotics")
+    a, b = rect(robotics), rect(page.locator(".nav-section"))
+    page.mouse.move(a["x"] + 60, a["y"] + a["height"] / 2)
+    page.mouse.down()
+    page.mouse.move(a["x"] + 40, a["y"] - 20, steps=4)
+    expect(page.locator(".drag-ghost")).to_have_text("Robotics")
+    page.mouse.move(b["x"] + 40, b["y"] + b["height"] / 2, steps=8)
+    expect(page.locator(".nav-section")).to_have_class(re.compile("drop-target"))
+    shot(page, "06e-folder-drag")
+    page.mouse.up()
+    expect(robotics).to_have_attribute("data-role", "folder:Robotics")
+    page.keyboard.press("u")
+    expect(robotics).to_have_attribute("data-role", "folder:Projects/Robotics")
+
     # addy.io: the account sends only from an alias; the draft keeps the real
     # address and the alias.
     page.locator("#settings-menu").click()

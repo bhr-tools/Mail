@@ -706,13 +706,7 @@ class App {
     const here = new Set(list.map((t) => this.roleOf(t)));
     const folders = (owner?.folders || [])
       .filter((f) => !here.has(f.role) && f.role !== 'drafts' && f.role !== 'sent')
-      .map((f) => ({
-        name: f.name,
-        label: folderLabel(f.role),
-        path: isCustom(f.role) ? f.role.slice('folder:'.length) : folderLabel(f.role),
-        icon: isCustom(f.role) ? 'folder' : ROLE_ICONS[f.role],
-        indent: folderDepth(f.role),
-      }));
+      .map(pickerItem);
     const picked = await pickFolder(folders);
     let folder = picked?.name;
     if (picked?.create) folder = await this.createFolder(account, picked.create);
@@ -793,6 +787,83 @@ class App {
     }
   }
 
+  /**
+   * Folder menu, Move to…: the person's folders it can go into, and the top
+   * level when it is inside one.
+   */
+  async pickFolderParent(account, role) {
+    const parent = parentRole(role);
+    const folders = (this.accountOf(account)?.folders || [])
+      .filter((f) => isCustom(f.role) && canHold(f.role, role) && f.role !== parent)
+      .map(pickerItem);
+    if (parent) folders.unshift({ role: '', label: 'Top level', path: 'Top level', icon: 'folder', indent: 0 });
+    const picked = await pickFolder(folders, { placeholder: `Move ${folderLabel(role)} to…`, create: false });
+    if (picked) await this.nestFolder(account, role, picked.role);
+  }
+
+  /**
+   * Puts a folder (with the folders inside it) into parent, or at the top
+   * (''). u puts it back.
+   */
+  async nestFolder(account, role, parent) {
+    const before = parentRole(role);
+    if (parent === before) return;
+    const request = this.nestFolderNow(account, role, parent);
+    const entry = this.undos.push({
+      label: `${folderLabel(role)} moved to ${parent ? folderLabel(parent) : 'the top level'}`,
+      undone: `${folderLabel(role)} put back`,
+      undo: async () => {
+        const moved = await request;
+        return moved ? !!await this.nestFolderNow(account, moved, before) : false;
+      },
+    });
+    if (!await request) entry.cancel();
+  }
+
+  /** Moves a folder on the server; resolves to its new role, or null. */
+  async nestFolderNow(account, role, parent) {
+    try {
+      const res = await api.moveFolder(account, role, parent);
+      // The folder viewed, or one inside it, has a new name.
+      const { view } = this.state;
+      if (view.role === role || view.role.startsWith(`${role}/`)) view.role = res.role + view.role.slice(role.length);
+      if (!this.isExpanded(account)) this.toggleExpanded(account);
+      await this.loadAccounts();
+      if (view.role.startsWith(res.role)) await this.loadThreads();
+      return res.role;
+    } catch (err) {
+      toast(err.message, { type: 'error' });
+      return null;
+    }
+  }
+
+  /**
+   * A folder of the person dragged in the sidebar: onto another folder, it
+   * goes inside; onto its account's header, to the top level. Not on a
+   * phone: the folder's menu (long press) has Move to….
+   */
+  bindFolderDrag() {
+    let dragged = null;
+    draggable($('folders'), {
+      rows: '.folder-row[data-role^="folder:"]',
+      accept: () => this.wide(),
+      label: (row) => {
+        dragged = { account: row.dataset.owner, role: row.dataset.role };
+        return folderLabel(dragged.role);
+      },
+      targets: () => {
+        const { account, role } = dragged;
+        const parent = parentRole(role);
+        const folders = [...document.querySelectorAll('#folders .folder-row[data-role^="folder:"]')]
+          .filter((el) => el.dataset.owner === account && canHold(el.dataset.role, role) && el.dataset.role !== parent)
+          .map((el) => ({ el, key: el.dataset.role }));
+        const header = parent && document.querySelector(`#folders .nav-section[data-account="${CSS.escape(account)}"]`);
+        return header ? [{ el: header, key: '' }, ...folders] : folders;
+      },
+      onDropOn: ({ target }) => this.nestFolder(dragged.account, dragged.role, target.key),
+    });
+  }
+
   async deleteFolder(account, role) {
     const gmail = this.accountOf(account)?.gmail;
     const ok = await confirmDialog(`Delete ${folderLabel(role)}?`, gmail
@@ -851,6 +922,7 @@ class App {
       custom ? { label: 'New folder inside', icon: 'folder', run: () => this.newFolder(account.id, folder.role) } : null,
       custom ? 'separator' : null,
       custom ? { label: 'Rename', icon: 'edit', run: () => this.renameFolder(account.id, folder.role) } : null,
+      custom ? { label: 'Move to…', icon: 'folder', run: () => this.pickFolderParent(account.id, folder.role) } : null,
       custom ? { label: 'Delete', icon: 'trash', danger: true, run: () => this.deleteFolder(account.id, folder.role) } : null,
       'separator',
       { label: 'Synchronize', icon: 'refresh', run: () => api.sync(account.id) },
@@ -1181,6 +1253,7 @@ class App {
     $('refresh-button').addEventListener('click', () => this.syncNow());
     pullToRefresh($('thread-list'), $('pull-hint'), () => this.syncNow({ quiet: true })); // the hint says it
     this.bindDrag();
+    this.bindFolderDrag();
     edgeSwipe($('reader'), () => {
       if (!this.wide()) this.closeReader();
     });
@@ -1230,19 +1303,43 @@ export function parseMailto(url) {
   return out;
 }
 
+/** The folder a folder of the person is in ('' at the top level). */
+function parentRole(role) {
+  const i = role.lastIndexOf('/');
+  return i > 'folder:'.length ? role.slice(0, i) : '';
+}
+
+/** Whether target can take role inside: not itself, not one of its own. */
+function canHold(target, role) {
+  return target !== role && !target.startsWith(`${role}/`);
+}
+
+/** A folder of the sidebar as pickFolder shows it. */
+function pickerItem(f) {
+  return {
+    name: f.name,
+    role: f.role,
+    label: folderLabel(f.role),
+    path: isCustom(f.role) ? f.role.slice('folder:'.length) : folderLabel(f.role),
+    icon: isCustom(f.role) ? 'folder' : ROLE_ICONS[f.role],
+    indent: folderDepth(f.role),
+  };
+}
+
 /**
  * A list of folders filtered by typing; resolves to the folder picked, to
  * { create: name } for a folder to make, or null. Each folder is
  * { name, label, path, icon, indent }: indented as in the sidebar, by its
- * full path once something is typed.
+ * full path once something is typed. create: a typed name no folder has is
+ * offered as a new folder.
  */
-function pickFolder(folders) {
+function pickFolder(folders, { placeholder = 'Move to…', create = true } = {}) {
   return new Promise((resolve) => {
     let answer = null;
     let active = 0;
     let shown = folders;
     let typed = '';
-    const input = h('input', { class: 'picker-input', placeholder: 'Move to…', autocomplete: 'off', spellcheck: false });
+    const input = h('input', { class: 'picker-input', placeholder, autocomplete: 'off', spellcheck: false });
     const list = h('div', { class: 'picker-list' });
     const render = () => {
       list.replaceChildren(...(shown.length ? shown.map((f, i) => h('button', {
@@ -1257,7 +1354,7 @@ function pickFolder(folders) {
       const q = typed.toLowerCase();
       shown = folders.filter((f) => f.path.toLowerCase().includes(q));
       // A name no folder has: offer to make it, last.
-      if (typed && !folders.some((f) => f.path.toLowerCase() === q || f.label.toLowerCase() === q)) shown.push({ create: typed });
+      if (create && typed && !folders.some((f) => f.path.toLowerCase() === q || f.label.toLowerCase() === q)) shown.push({ create: typed });
       active = 0;
       render();
     };

@@ -241,3 +241,34 @@ func TestMissingFolderSetByHandIsCreated(t *testing.T) {
 		t.Errorf("folders = %v", a.Folders())
 	}
 }
+
+func TestMoveFolder(t *testing.T) {
+	store, a, _ := setup(t)
+	syncNow(t, a)
+	// Into another folder, then back to the top with the mail it holds.
+	role, err := a.MoveFolder("folder:Receipts", "folder:Projects")
+	if err != nil || role != "folder:Projects/Receipts" {
+		t.Fatalf("into Projects: %q, %v", role, err)
+	}
+	if _, err := a.MoveFolder("folder:Projects", "folder:Projects/Robotics"); err == nil {
+		t.Error("a folder moved inside itself")
+	}
+	role, err = a.MoveFolder("folder:Projects/Robotics", "")
+	if err != nil || role != "folder:Robotics" {
+		t.Fatalf("to the top: %q, %v", role, err)
+	}
+	syncNow(t, a)
+	if find(threads(t, store, "folder:Robotics"), "Motor driver datasheet") == nil {
+		t.Error("the mail did not follow its folder")
+	}
+	// The folders inside a folder moved follow it.
+	if _, err := a.MoveFolder("folder:Projects", "folder:Robotics"); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(a.Folders(), "Robotics/Projects/Receipts") {
+		t.Errorf("folders = %v", a.Folders())
+	}
+	if _, err := a.MoveFolder("folder:INBOX", ""); err == nil {
+		t.Error("a folder that is not the person's moved")
+	}
+}

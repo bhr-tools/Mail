@@ -63,6 +63,7 @@ export const api = {
   createFolder: (account, name, parent = '') => post(`/api/accounts/${enc(account)}/folders`, { name, parent }),
   renameFolder: (account, role, name) => put(`/api/accounts/${enc(account)}/folders`, { role, name }),
   deleteFolder: (account, role) => del(`/api/accounts/${enc(account)}/folders`, { role }),
+  moveFolder: (account, role, parent) => post(`/api/accounts/${enc(account)}/folders/move`, { role, parent }),
   sync: (account = 'all') => post(`/api/accounts/${enc(account)}/sync`),
   /** Resolves once the mail changed after `since` (or after ~50 s). */
   changes: (since, signal) => get(`/api/changes?since=${since}`, { signal }),

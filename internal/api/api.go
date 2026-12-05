@@ -67,6 +67,7 @@ func (a *API) Handler() http.Handler {
 	auth("POST /api/accounts/{account}/folders", a.createFolder)
 	auth("PUT /api/accounts/{account}/folders", a.renameFolder)
 	auth("DELETE /api/accounts/{account}/folders", a.deleteFolder)
+	auth("POST /api/accounts/{account}/folders/move", a.moveFolder)
 	auth("POST /api/accounts/{account}/sync", a.syncAccount)
 	auth("GET /api/changes", a.changes)
 
