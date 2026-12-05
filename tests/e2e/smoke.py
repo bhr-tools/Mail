@@ -186,7 +186,7 @@ def desktop(browser):
     page.keyboard.press("u")
     expect(rows(page)).to_have_count(4)
     # The star and its removal, further back, are still there.
-    expect(page.locator(".toast")).to_contain_text("Undone: moved to the trash")
+    expect(page.locator(".toast")).to_contain_text("Undone: Moved to the trash")
 
     # Attachments open from the reader.
     row(page, "Invoice for the gala hall").click()
@@ -464,6 +464,16 @@ def desktop(browser):
     page.keyboard.press("Enter")
     expect(folders(page).filter(has_text="Trips")).to_have_count(1)
     expect(folders(page).filter(has_text="Travel")).to_have_count(0)
+    # u gives it back its name; the kit's message keeps the name's case.
+    expect(page.locator(".toast")).to_contain_text("Travel renamed to Trips")
+    page.keyboard.press("u")
+    expect(page.locator(".toast")).to_contain_text("Undone: Travel renamed to Trips")
+    expect(folders(page).filter(has_text="Travel")).to_have_count(1)
+    folders(page).filter(has_text="Travel").click(button="right")
+    page.locator(".menu-item", has_text="Rename").click()
+    page.keyboard.type("Trips")
+    page.keyboard.press("Enter")
+    expect(folders(page).filter(has_text="Trips")).to_have_count(1)
     page.locator(".folder-row.new-folder").click()
     page.keyboard.type("Empty")
     page.keyboard.press("Enter")

@@ -773,18 +773,20 @@ class App {
     if (name) await this.createFolder(account, name, parent);
   }
 
+  /** Gives a folder of the person another name; u gives it back its own. */
   async renameFolder(account, role) {
-    const name = await promptDialog('Rename folder', { value: folderLabel(role), okText: 'Rename' });
-    if (!name || name === folderLabel(role)) return;
-    try {
-      const res = await api.renameFolder(account, role, name);
-      const { view } = this.state;
-      if (view.role === role) view.role = res.role;
-      await this.loadAccounts();
-      if (view.role === res.role) await this.loadThreads();
-    } catch (err) {
-      toast(err.message, { type: 'error' });
-    }
+    const before = folderLabel(role);
+    const name = await promptDialog('Rename folder', { value: before, okText: 'Rename' });
+    if (!name || name === before) return;
+    const request = this.changeFolder(account, role, () => api.renameFolder(account, role, name));
+    const entry = this.undos.push({
+      label: `${before} renamed to ${name}`,
+      undo: async () => {
+        const renamed = await request;
+        return renamed ? !!await this.changeFolder(account, renamed, () => api.renameFolder(account, renamed, before)) : false;
+      },
+    });
+    if (!await request) entry.cancel();
   }
 
   /**
@@ -808,22 +810,24 @@ class App {
   async nestFolder(account, role, parent) {
     const before = parentRole(role);
     if (parent === before) return;
-    const request = this.nestFolderNow(account, role, parent);
+    const request = this.changeFolder(account, role, () => api.moveFolder(account, role, parent));
     const entry = this.undos.push({
       label: `${folderLabel(role)} moved to ${parent ? folderLabel(parent) : 'the top level'}`,
-      undone: `${folderLabel(role)} put back`,
       undo: async () => {
         const moved = await request;
-        return moved ? !!await this.nestFolderNow(account, moved, before) : false;
+        return moved ? !!await this.changeFolder(account, moved, () => api.moveFolder(account, moved, before)) : false;
       },
     });
     if (!await request) entry.cancel();
   }
 
-  /** Moves a folder on the server; resolves to its new role, or null. */
-  async nestFolderNow(account, role, parent) {
+  /**
+   * Renames or moves a folder on the server (call resolves to { role });
+   * the view follows it. Resolves to its new role, or null.
+   */
+  async changeFolder(account, role, call) {
     try {
-      const res = await api.moveFolder(account, role, parent);
+      const res = await call();
       // The folder viewed, or one inside it, has a new name.
       const { view } = this.state;
       if (view.role === role || view.role.startsWith(`${role}/`)) view.role = res.role + view.role.slice(role.length);
