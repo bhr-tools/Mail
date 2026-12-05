@@ -39,7 +39,7 @@ Press `?` in the app to show the cheatsheet.
 | `i` | Show the remote images |
 | `t` | Plain text / formatted |
 | `o` | Open an attachment |
-| `/` | Search page: results as you type, filters for the account, folder, unread / starred / attachment, period, from and to. ↓ ↑ (or `j` `k` outside the fields) and Enter open a result; Ctrl+Enter shows the results in the list, to act on several. The filters can also be typed: `from:`, `to:`, `account:`, `in:archive`, `in:spam`, `in:Receipts`, `in:all`, `is:unread`, `is:starred`, `has:attachment`, `newer:7d` (`d`, `w`, `m`, `y`), `after:2026-01-31` |
+| `/` | Search page: results as you type, filters for the account, folder, unread / starred / attachment, period, from and to. ↓ ↑ (or `j` `k` outside the fields) and Enter open a result; Ctrl+Enter shows the results in the list, to act on several. The filters can also be typed: `from:`, `to:`, `account:`, `in:archive`, `in:spam`, `in:Receipts`, `in:all`, `is:unread`, `is:starred`, `has:attachment`, `newer:7d` (`d`, `w`, `m`, `y`), `after:2026-01-31`. Trash and spam are searched only when asked: `in:trash`, `in:spam` or `in:all`. `in:archive` lists the same mail as the Archive folder (with Gmail, not the copies of the inbox and sent mail that All Mail holds) |
 | `Ctrl+Enter` / `Ctrl+S` | Send / save the draft (in the composer) |
 | `Esc` | Close (an unsent message is kept as a draft) |
 

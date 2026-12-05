@@ -218,3 +218,35 @@ func TestAccountOrder(t *testing.T) {
 		t.Fatalf("order: %v %v", res, err)
 	}
 }
+
+// The archive view and a search in:archive list the same mail: Gmail's All
+// Mail also holds the inbox, whose copies stay out of both.
+func TestArchiveSearchMatchesView(t *testing.T) {
+	srv, store := setup(t)
+	archive, err := store.FolderByRole("demo", config.Archive)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A copy of an inbox message in the archive, as All Mail has.
+	if err := store.InsertMessages(archive, []*db.NewMessage{{
+		UID: 9000, MessageID: "climb@friends.test", Subject: "Climbing on Saturday?",
+		From: db.Address{Name: "Léa Dubois", Address: "lea@friends.test"}, Date: time.Now().Add(-40 * time.Minute),
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	subjects := func(path string) []string {
+		t.Helper()
+		var list []threadJSON
+		json.NewDecoder(get(t, srv.URL+path, nil).Body).Decode(&list)
+		var out []string
+		for _, th := range list {
+			out = append(out, th.Latest.Subject)
+		}
+		return out
+	}
+	view := subjects("/api/threads?view=archive")
+	search := subjects("/api/search?q=in:archive")
+	if len(view) != 4 || strings.Join(view, "|") != strings.Join(search, "|") {
+		t.Errorf("view %q, search %q", view, search)
+	}
+}

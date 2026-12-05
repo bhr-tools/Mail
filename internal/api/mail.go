@@ -287,16 +287,23 @@ func (a *API) viewFilter(view, account string) (db.Filter, error) {
 	if account != "" && a.mail.Account(account) == nil {
 		return f, db.ErrNotFound
 	}
-	if view == config.Archive {
-		// Gmail's All Mail holds the inbox and sent mail too.
-		f.NotInInbox = true
-		for _, acc := range a.mail.Accounts() {
-			if acc.Config().IsGmail() {
-				f.ExcludeFrom = append(f.ExcludeFrom, acc.Config().Address)
-			}
+	a.archiveOnly(&f)
+	return f, nil
+}
+
+// archiveOnly makes a filter on the archive alone keep what the archive
+// view shows: Gmail's All Mail holds the inbox and sent mail too. The view
+// and a search in:archive list the same mail.
+func (a *API) archiveOnly(f *db.Filter) {
+	if len(f.Roles) != 1 || f.Roles[0] != config.Archive {
+		return
+	}
+	f.NotInInbox = true
+	for _, acc := range a.mail.Accounts() {
+		if acc.Config().IsGmail() {
+			f.ExcludeFrom = append(f.ExcludeFrom, acc.Config().Address)
 		}
 	}
-	return f, nil
 }
 
 // isView reports whether a list can show a folder role: one of the five,
@@ -365,6 +372,7 @@ func (a *API) search(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 	}
+	a.archiveOnly(&f)
 	a.writeThreads(w, r, f)
 }
 

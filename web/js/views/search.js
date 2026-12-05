@@ -164,7 +164,7 @@ export function openSearchPage(app, { query = '' } = {}) {
     if (isCustom(form.folder) && !custom.includes(form.folder)) custom.unshift(form.folder);
     const option = (value, label) => h('option', { value, selected: form.folder === value }, label);
     folderSelect.replaceChildren(
-      option('', 'All folders'),
+      option('', 'All but trash and spam'),
       ...STANDARD.map((r) => option(r, ROLE_LABELS[r])),
       ...(custom.length ? [h('optgroup', { label: 'Your folders' }, ...custom.map((r) => option(r, folderName(r))))] : []),
       option('all', 'Anywhere, with trash and spam'));
