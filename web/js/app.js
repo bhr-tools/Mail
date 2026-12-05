@@ -4,7 +4,7 @@ import { api, onUnauthorized } from './api.js';
 import { h, icon } from './dom.js';
 import { clock } from './format.js';
 import { closePopover, confirmDialog, openContextMenu, openMenu, openModal, promptDialog, toast, topModal } from '/kit/js/overlay.js';
-import { folderLabel, isCustom, navigation, renderSidebar } from './views/sidebar.js';
+import { folderDepth, folderLabel, isCustom, navigation, renderSidebar, ROLE_ICONS } from './views/sidebar.js';
 import { renderList, threadKey, updateRows } from './views/list.js';
 import { renderBody, renderReader, scrollToFocused } from './views/reader.js';
 import { openCompose } from './views/compose.js';
@@ -556,6 +556,12 @@ class App {
     return t ? [t] : [];
   }
 
+  /** The sidebar's name for the folder of that server name: "Trash", not "[Gmail]/Trash". */
+  folderTitle(account, name) {
+    const f = this.state.accounts.find((a) => a.id === account)?.folders.find((x) => x.name === name);
+    return f ? folderLabel(f.role) : name;
+  }
+
   roleOf(t) {
     return this.state.search ? t.latest.role : this.state.view.role;
   }
@@ -601,7 +607,7 @@ class App {
       byRole.get(role).push({ account: t.account, thread: t.thread });
     }
     const n = (removed || list).length;
-    const label = action === 'move' ? `Moved to ${folder}` : ACTION_LABELS[action];
+    const label = action === 'move' ? `Moved to ${this.folderTitle(list[0].account, folder)}` : ACTION_LABELS[action];
     // On the stack at once, so that a u pressed before the server answers
     // undoes this action and not the one before. A deletion for good
     // cannot be undone.
@@ -694,8 +700,22 @@ class App {
     }
     // The picker opens at once: what is typed next filters it.
     const account = [...accounts][0];
-    let folder = await pickFolder(api.folders(account));
-    if (folder?.create) folder = await this.createFolder(account, folder.create);
+    // The folders as the sidebar shows them, in its order, minus those the
+    // conversations are in and those mail is not moved to.
+    const owner = this.state.accounts.find((a) => a.id === account);
+    const here = new Set(list.map((t) => this.roleOf(t)));
+    const folders = (owner?.folders || [])
+      .filter((f) => !here.has(f.role) && f.role !== 'drafts' && f.role !== 'sent')
+      .map((f) => ({
+        name: f.name,
+        label: folderLabel(f.role),
+        path: isCustom(f.role) ? f.role.slice('folder:'.length) : folderLabel(f.role),
+        icon: isCustom(f.role) ? 'folder' : ROLE_ICONS[f.role],
+        indent: folderDepth(f.role),
+      }));
+    const picked = await pickFolder(folders);
+    let folder = picked?.name;
+    if (picked?.create) folder = await this.createFolder(account, picked.create);
     if (folder) this.act('move', { folder, list });
   }
 
@@ -1211,32 +1231,33 @@ export function parseMailto(url) {
 }
 
 /**
- * A list of folders filtered by typing; resolves to the name, to
- * { create: name } for a folder to make, or null. loading resolves to the
- * folders.
+ * A list of folders filtered by typing; resolves to the folder picked, to
+ * { create: name } for a folder to make, or null. Each folder is
+ * { name, label, path, icon, indent }: indented as in the sidebar, by its
+ * full path once something is typed.
  */
-function pickFolder(loading) {
+function pickFolder(folders) {
   return new Promise((resolve) => {
     let answer = null;
     let active = 0;
-    let folders = [];
-    let loaded = false;
     let shown = folders;
+    let typed = '';
     const input = h('input', { class: 'picker-input', placeholder: 'Move to…', autocomplete: 'off', spellcheck: false });
     const list = h('div', { class: 'picker-list' });
     const render = () => {
       list.replaceChildren(...(shown.length ? shown.map((f, i) => h('button', {
         type: 'button', class: ['picker-item', i === active && 'active', f.create && 'create'],
+        style: !typed && f.indent ? { '--indent': f.indent } : undefined,
         onclick: () => { answer = f; m.close(); },
-      }, icon(f.create ? 'plus' : 'folder'), h('span', { class: 'picker-label' }, f.create ? `New folder “${f.create}”` : f))) : [h('div', { class: 'picker-empty' }, 'No folder matches.')]));
+      }, icon(f.create ? 'plus' : f.icon), h('span', { class: 'picker-label' }, f.create ? `New folder “${f.create}”` : typed ? f.path : f.label))) : [h('div', { class: 'picker-empty' }, 'No folder matches.')]));
       list.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
     };
     const filter = () => {
-      const typed = input.value.trim();
+      typed = input.value.trim();
       const q = typed.toLowerCase();
-      shown = folders.filter((f) => f.toLowerCase().includes(q));
+      shown = folders.filter((f) => f.path.toLowerCase().includes(q));
       // A name no folder has: offer to make it, last.
-      if (typed && loaded && !folders.some((f) => f.toLowerCase() === q)) shown.push({ create: typed });
+      if (typed && !folders.some((f) => f.path.toLowerCase() === q || f.label.toLowerCase() === q)) shown.push({ create: typed });
       active = 0;
       render();
     };
@@ -1257,16 +1278,8 @@ function pickFolder(loading) {
       body: [h('div', { class: 'picker-search' }, icon('folder'), input), list],
       onClose: () => resolve(answer),
     });
-    list.replaceChildren(h('div', { class: 'picker-empty' }, 'Loading folders…'));
+    filter();
     input.focus();
-    loading.then((list) => {
-      folders = list;
-      loaded = true;
-      filter();
-    }, (err) => {
-      m.close();
-      toast(err.message, { type: 'error' });
-    });
   });
 }
 

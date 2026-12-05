@@ -18,7 +18,7 @@ export function folderLabel(role) {
   return name.slice(name.lastIndexOf('/') + 1);
 }
 
-function depth(role) {
+export function folderDepth(role) {
   return isCustom(role) ? role.slice(CUSTOM.length).split('/').length - 1 : 0;
 }
 
@@ -82,7 +82,7 @@ export function renderSidebar(app) {
       count: count || '',
       unread: (f.role === 'inbox' || custom) && f.unread > 0,
       active,
-      indent: depth(f.role),
+      indent: folderDepth(f.role),
       hint: `${f.name}${several ? ` · ${owner.name}` : ''}`,
       // A conversation dragged from the list lands here (app.js).
       dataset: { owner: owner.id, role: f.role, name: f.name },

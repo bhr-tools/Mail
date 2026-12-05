@@ -400,8 +400,12 @@ def desktop(browser):
     page.keyboard.press("U")
     expect(rows(page).nth(1)).not_to_have_class(re.compile("unread"))
 
-    # m: move to a folder picked by typing.
+    # m: move to a folder picked by typing. The folders as the sidebar
+    # shows them: its order, names and icons, minus the folder the mail is in.
     page.keyboard.press("m")
+    expect(page.locator(".picker-item").first).to_have_text("Archive")
+    expect(page.locator(".picker-item", has_text="Inbox")).to_have_count(0)
+    shot(page, "06c-move-picker")
     page.keyboard.type("recei")
     # The matching folder first; making one of that name, last.
     expect(page.locator(".picker-item")).to_have_text(["Receipts", "New folder “recei”"])
