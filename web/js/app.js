@@ -1,6 +1,7 @@
 // Mail web app: state, actions and orchestration of the views.
 
 import { api, onUnauthorized } from './api.js';
+import { onResume } from '/kit/js/connection.js';
 import { h, icon } from './dom.js';
 import { clock } from './format.js';
 import { closePopover, confirmDialog, openContextMenu, openMenu, openModal, promptDialog, toast, topModal } from '/kit/js/overlay.js';
@@ -86,9 +87,8 @@ class App {
     this.bindChrome();
     initKeys(this);
     onUnauthorized(() => this.showLogin());
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible' && this.authenticated) this.refresh();
-    });
+    // Shown again, network back or a new day ("Yesterday" labels): reload (D32).
+    onResume(() => { if (this.authenticated) this.refresh(); }, { after: 0 });
     window.addEventListener('hashchange', () => this.handleHash());
     renderReader(this);
     await this.boot();
