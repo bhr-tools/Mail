@@ -167,7 +167,21 @@ export function createLock({ appName, beforeLock = async () => true, afterLock =
 
     /** Asks the server; shows setup or login when needed, else runs onUnlocked. */
     async start() {
-      status = await authApi.status();
+      try {
+        status = await authApi.status();
+      } catch (err) {
+        // No server and no offline copy: say so, never a blank page (D29).
+        if (err.status !== 0) throw err;
+        return new Promise((resolve) => {
+          const m = openModal({
+            title: appName,
+            className: 'dialog',
+            dismissible: false,
+            body: h('p', { class: 'dialog-message' }, `Cannot reach ${appName}. Check your connection.`),
+            footer: [h('button', { type: 'button', class: 'button primary', onclick: () => { m.close(); resolve(this.start()); } }, 'Retry')],
+          });
+        });
+      }
       if (status.no_auth || status.authenticated) return unlocked();
       if (!status.has_password) return showSetup();
       return showLogin();

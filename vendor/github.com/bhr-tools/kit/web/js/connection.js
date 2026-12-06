@@ -35,13 +35,20 @@ export function registerApp({ appName }) {
   sw.addEventListener('message', (e) => {
     if (e.data?.kit === 'connection') showOffline(Boolean(e.data.offline));
   });
+  sw.startMessages?.(); // deliver the worker's messages now, not after the load
   window.addEventListener('online', () => showOffline(false));
   sw.register('/sw.js').catch(() => {});
 }
 
-/** True when a fetch Response is the service worker's last copy. */
+/**
+ * True when a fetch Response is the service worker's last copy. An app's API
+ * client calls it on every answer: it also shows or hides the pill, so the
+ * pill never depends on the worker's message arriving in time.
+ */
 export function isOfflineCopy(res) {
-  return res?.headers?.get('X-Kit-Offline') === '1';
+  const copy = res?.headers?.get('X-Kit-Offline') === '1';
+  if (res?.headers && typeof document !== 'undefined') showOffline(copy);
+  return copy;
 }
 
 function today() {

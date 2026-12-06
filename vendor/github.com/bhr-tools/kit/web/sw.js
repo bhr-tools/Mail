@@ -10,6 +10,7 @@
 // locked app shows nothing offline.
 const CACHE = `app-${VERSION}`;
 const API = 'api-last';
+const API_MAX = 300; // copies kept; the oldest go first
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE)
@@ -25,15 +26,15 @@ self.addEventListener('activate', (event) => {
     .then(() => self.clients.claim()));
 });
 
-let offline = null;
-async function tell(now) {
-  if (offline === now) return;
-  offline = now;
-  for (const c of await self.clients.matchAll()) c.postMessage({ kit: 'connection', offline: now });
+// Each answer tells the page that asked whether it came from the network
+// or from the copy: a page loaded while offline learns it at once.
+async function tell(clientId, offline) {
+  const c = clientId && await self.clients.get(clientId);
+  c?.postMessage({ kit: 'connection', offline });
 }
 
 // Network first; the copy only when the network cannot be reached.
-async function readAPI(req) {
+async function readAPI(req, clientId) {
   const cache = await caches.open(API);
   let res;
   try {
@@ -41,15 +42,18 @@ async function readAPI(req) {
   } catch (err) {
     const hit = await cache.match(req.url);
     if (!hit) throw err;
-    tell(true);
+    tell(clientId, true);
     const headers = new Headers(hit.headers);
     headers.set('X-Kit-Offline', '1');
     return new Response(await hit.blob(), { status: hit.status, statusText: hit.statusText, headers });
   }
-  tell(false);
+  tell(clientId, false);
   if (res.status === 401) await caches.delete(API);
   else if (res.ok && (res.headers.get('Content-Type') || '').includes('application/json')) {
+    await cache.delete(req.url); // re-inserted last: the keys stay oldest first
     await cache.put(req.url, res.clone());
+    const keys = await cache.keys();
+    for (const k of keys.slice(0, Math.max(0, keys.length - API_MAX))) await cache.delete(k);
   }
   return res;
 }
@@ -66,7 +70,7 @@ self.addEventListener('fetch', (event) => {
     }
     if (req.method !== 'GET' || url.pathname === '/api/sync') return;
     if ((req.headers.get('Accept') || '').includes('text/event-stream')) return;
-    event.respondWith(readAPI(req));
+    event.respondWith(readAPI(req, event.clientId));
     return;
   }
   if (req.method !== 'GET' || url.pathname === '/sw.js' || url.pathname === '/healthz') return;
