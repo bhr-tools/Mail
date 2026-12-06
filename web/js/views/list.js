@@ -45,6 +45,10 @@ function row(app, t, index) {
     attrs: { role: 'option', 'aria-selected': String(index === cursor) },
     dataset: { index, key },
     onclick: (e) => {
+      if (app.state.selecting) {
+        app.toggleRow(index);
+        return;
+      }
       if (e.ctrlKey || e.metaKey) {
         app.setCursor(index);
         app.toggleSelect();
@@ -88,7 +92,7 @@ export function renderList(app) {
     el.append(h('button', { type: 'button', class: 'list-more', onclick: () => app.searchServer() },
       icon('search'), ' Search older mail on the servers'));
   }
-  scrollToCursor(app);
+  scrollToCursor(app);  app.renderSelectionBar();
 }
 
 export function scrollToCursor(app) {
@@ -110,5 +114,5 @@ export function updateRows(app) {
     el.classList.toggle('unread', t.unread > 0);
     el.setAttribute('aria-selected', String(i === cursor));
   }
-  scrollToCursor(app);
+  scrollToCursor(app);  app.renderSelectionBar();
 }

@@ -2,7 +2,7 @@
 
 import { api, onUnauthorized } from './api.js';
 import { onResume } from '/kit/js/connection.js';
-import { h, icon } from './dom.js';
+import { h, icon, isMobile } from './dom.js';
 import { clock } from './format.js';
 import { closePopover, confirmDialog, openContextMenu, openMenu, openModal, promptDialog, toast, topModal } from '/kit/js/overlay.js';
 import { folderDepth, folderLabel, isCustom, navigation, renderSidebar, ROLE_ICONS } from './views/sidebar.js';
@@ -18,6 +18,7 @@ import { createLock } from '/kit/js/lock.js';
 import { createUndo } from '/kit/js/undo.js';
 import { openHelp } from '/kit/js/help.js';
 import { draggable } from '/kit/js/drag.js';
+import { selectionBar } from '/kit/js/selbar.js';
 
 const COLORS = ['pine', 'rose', 'iris', 'gold', 'foam', 'love'];
 const PAGE = 50;
@@ -64,6 +65,7 @@ class App {
       loadError: '', // why the list failed to load (the list offers Retry)
       cursor: 0,
       selected: new Set(), // thread keys
+      selecting: false, // select mode (⋯ → Select): a tap selects instead of opening
       open: null, // key of the open conversation
       reader: null,
     };
@@ -351,6 +353,7 @@ class App {
     $('status-position').textContent = threads.length
       ? `${cursor + 1} / ${threads.length}${this.state.more ? '+' : ''}${selected.size ? ` · ${selected.size} selected` : ''}`
       : '';
+    this.renderSelectionBar();
     const sync = $('status-sync');
     const accounts = this.state.accounts;
     const failed = accounts.filter((a) => a.status.state === 'error');
@@ -383,6 +386,7 @@ class App {
     this.state.search = null;
     this.state.cursor = 0;
     this.state.selected.clear();
+    this.state.selecting = false;
     this.closeReader();
     renderSidebar(this);
     this.renderTitle();
@@ -558,15 +562,77 @@ class App {
   }
 
   escape() {
-    if (this.state.selected.size) {
-      this.state.selected.clear();
-      updateRows(this);
-      this.renderStatus();
+    if (this.state.selected.size || this.state.selecting) {
+      this.clearSelection();
     } else if (this.state.reader && !this.wide()) {
       this.closeReader();
     } else if (this.state.search) {
       this.closeSearch();
     }
+  }
+
+  /** Leaves select mode and clears the selection. */
+  clearSelection() {
+    this.state.selected.clear();
+    this.state.selecting = false;
+    updateRows(this);
+    this.renderStatus();
+  }
+
+  /** Select mode, from the ⋯ menu: a tap selects instead of opening (D9). */
+  startSelecting() {
+    this.state.selecting = true;
+    this.renderSelectionBar();
+  }
+
+  /** A tap on a row in select mode: adds or removes it from the selection. */
+  toggleRow(index) {
+    const t = this.state.threads[index];
+    if (!t) return;
+    const key = threadKey(t);
+    this.state.cursor = index;
+    if (this.state.selected.has(key)) this.state.selected.delete(key);
+    else this.state.selected.add(key);
+    updateRows(this);
+    this.renderStatus();
+  }
+
+  /**
+   * The bar of group actions (kit), shown while conversations are selected or
+   * in select mode. Rebuilt when the folder's main move changes (Archive in
+   * the inbox, Inbox elsewhere).
+   */
+  renderSelectionBar() {
+    const { selected, selecting, view } = this.state;
+    const inbox = view.role === 'inbox';
+    if (this.selectionBar && this.selectionBar.inbox !== inbox) {
+      this.selectionBar.destroy();
+      this.selectionBar = null;
+    }
+    if (!this.selectionBar) {
+      if (!selected.size && !selecting) return;
+      const list = () => this.targets();
+      this.selectionBar = selectionBar({
+        actions: [
+          inbox
+            ? { label: 'Archive', icon: 'done', hint: 'A', run: () => this.act('done', { list: list() }) }
+            : { label: 'Inbox', icon: 'inbox', hint: 'I', run: () => this.act('inbox', { list: list() }) },
+          { label: 'Move', icon: 'folder', hint: 'm', run: () => this.openMoveMenu(list()) },
+          { label: 'Read', icon: 'mailOpen', hint: 'U', run: () => {
+            const l = list();
+            this.act(l.some((t) => t.unread > 0) ? 'read' : 'unread', { list: l });
+          } },
+          { label: 'Star', icon: 'star', hint: 's', run: () => {
+            const l = list();
+            this.act(l.some((t) => t.flagged) ? 'unstar' : 'star', { list: l });
+          } },
+          { label: 'Trash', icon: 'trash', hint: 'd', danger: true, run: () => this.act('trash', { list: list() }) },
+        ],
+        onClear: () => this.clearSelection(),
+      });
+      this.selectionBar.inbox = inbox;
+    }
+    this.selectionBar.update(selected.size, { selecting, prompt: isMobile() ? 'Tap conversations to select' : 'Click conversations to select' });
   }
 
   toggleSelect() {
@@ -1125,6 +1191,7 @@ class App {
     this.state.search = { query };
     this.state.cursor = 0;
     this.state.selected.clear();
+    this.state.selecting = false;
     this.closeReader();
     renderSidebar(this);
     this.renderTitle();
@@ -1313,6 +1380,7 @@ class App {
     $('menu-toggle').append(icon('chevronLeft'), h('span', { class: 'back-label' }, 'Folders'));
     setIcon('search-button', 'search');
     setIcon('refresh-button', 'refresh');
+    setIcon('more-button', 'more');
     setIcon('fab', 'compose');
     $('compose-button').append(icon('compose'), h('span', null, 'New message'), h('kbd', null, 'c'));
 
@@ -1335,6 +1403,11 @@ class App {
       const failed = this.state.accounts.filter((a) => a.status.state === 'error');
       if (failed.length) toast(failed.map((a) => `${a.name}: ${a.status.error}`).join(' · '), { type: 'error' });
     });
+    $('more-button').addEventListener('click', () => openMenu($('more-button'), [
+      this.state.selecting
+        ? { label: 'Stop selecting', icon: 'close', hint: isMobile() ? undefined : 'Esc', run: () => this.clearSelection() }
+        : { label: 'Select conversations', icon: 'select', run: () => this.startSelecting() },
+    ]));
     $('settings-menu').addEventListener('click', () => openMenu($('settings-menu'), [
       { label: 'Check for new mail', icon: 'refresh', run: () => this.syncNow() },
       { label: 'Keyboard shortcuts', icon: 'search', hint: '?', run: () => this.openHelp() },
