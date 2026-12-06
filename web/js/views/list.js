@@ -55,10 +55,13 @@ function row(app, t, index) {
     },
     oncontextmenu: (e) => app.threadMenu(e, t, index),
   }, ...rowContent(app, t, { showAccount }));
-  // On a phone: swipe left to throw away, right to move.
+  // On a phone: swipe left to archive (the goal: empty the inbox in one
+  // gesture; elsewhere it brings the conversation back to the inbox), right to move.
   const role = app.roleOf(t);
   return swipeable(el, {
-    left: role === 'trash' ? null : { label: 'Trash', icon: 'trash', className: 'danger', away: true, run: () => app.act('trash', { list: [t] }) },
+    left: role === 'inbox'
+      ? { label: 'Archive', icon: 'done', away: true, run: () => app.act('done', { list: [t] }) }
+      : { label: 'Inbox', icon: 'inbox', away: true, run: () => app.act('inbox', { list: [t] }) },
     right: { label: 'Move', icon: 'folder', className: 'move', run: () => app.openMoveMenu([t]) },
   });
 }
@@ -66,10 +69,15 @@ function row(app, t, index) {
 export function renderList(app) {
   if (deferWhileSwiping(() => renderList(app)) || deferWhileDragging(() => renderList(app))) return;
   const el = document.getElementById('thread-list');
-  const { threads, loading, more, search } = app.state;
+  const { threads, loading, more, search, loadError } = app.state;
   if (!threads.length) {
-    el.replaceChildren(h('div', { class: 'list-empty' },
-      loading ? 'Loading…' : search ? 'No conversation matches.' : app.emptyText()));
+    el.replaceChildren(loadError && !loading ? h('div', { class: 'list-empty' },
+      h('p', null, 'Could not load the list.'),
+      h('p', { class: 'list-empty-detail' }, loadError),
+      h('button', { type: 'button', class: 'button primary', onclick: () => app.loadThreads() }, 'Retry'))
+      : h('div', { class: 'list-empty' },
+        h('p', null, loading ? 'Loading…' : search ? 'No conversation matches.' : app.emptyText()),
+        !loading && !search ? app.emptyAction() : null));
   } else {
     el.replaceChildren(...threads.map((t, i) => row(app, t, i)));
   }

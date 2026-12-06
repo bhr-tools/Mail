@@ -589,7 +589,9 @@ def phone(browser):
     page.locator(".filters-page").get_by_role("button", name="Any time").tap()
     page.locator(".filters-page .modal-footer .primary").tap()
     expect(page.locator(".filters-page")).to_have_count(0)
-    page.locator(".search-header .icon-button").tap()
+    # No chevron at the top: the exit is the Close at the bottom.
+    expect(page.locator(".search-header .icon-button")).to_have_count(0)
+    page.locator(".search-page .modal-footer").get_by_role("button", name="Close").tap()
     expect(page.locator(".search-page")).to_have_count(0)
     count = rows(page).count()
     rows(page).first.tap()
@@ -597,11 +599,15 @@ def phone(browser):
     expect(page.locator(".reader-subject")).to_be_hidden()
     expect(page.locator(".list-pane")).to_be_hidden()
     shot(page, "09-phone-reader")
-    expect(page.locator(".back-button")).to_contain_text("Inbox")
-    page.locator(".back-button").tap()
+    # The bottom bar: Archive, Delete, Back; no Back at the top.
+    expect(page.locator(".reader-bar button")).to_have_text(["Archive", "Delete", "Back"])
+    expect(page.locator(".back-button")).to_be_hidden()
+    bar = rect(page.locator(".reader-bar"))
+    assert bar["y"] + bar["height"] > page.viewport_size["height"] - 100, f"bar not at the bottom: {bar}"
+    page.locator(".reader-bar").get_by_role("button", name="Back").tap()
     expect(page.locator(".list-pane")).to_be_visible()
 
-    # Swipes: right to move, left to the trash (z brings it back).
+    # Swipes: right to move, left to archive (u brings it back).
     swipe(page, -200, lift=False)
     expect(page.locator(".swipe.armed .swipe-left")).to_be_visible()
     shot(page, "08b-phone-swipe")
@@ -615,7 +621,7 @@ def phone(browser):
     expect(page.locator(".swipe.to-right")).to_have_count(0)
     expect(page.locator(".modal.picker")).to_have_count(0)
     swipe(page, -250)
-    expect(page.locator(".toast")).to_contain_text("Moved to the trash")
+    expect(page.locator(".toast")).to_contain_text("Archived")
     expect(rows(page)).to_have_count(count - 1)
     expect(page.locator(".reader-title")).to_be_hidden()
     page.keyboard.press("u")
@@ -646,7 +652,7 @@ def phone(browser):
     page.locator(".more-actions").tap()
     expect(page.locator(".popover.sheet")).to_contain_text("Mark as unread")
     page.keyboard.press("Escape")
-    page.locator(".back-button").tap()
+    page.locator(".reader-bar").get_by_role("button", name="Back").tap()
     # Mail through an alias forwarder: a long sender name, long addresses.
     # Nothing scrolls sideways, and the thumb swipe from the left edge goes
     # back even over the frame of the message (real touches, hit-tested).

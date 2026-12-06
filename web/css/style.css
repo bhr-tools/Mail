@@ -72,7 +72,7 @@ select.input { cursor: pointer; }
 .modal.picker .modal-body { gap: 0; padding: 0; }
 .picker-search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); color: var(--text-dim); }
 .picker-input { flex: 1; min-width: 0; border: none; background: transparent; color: var(--text); font-size: 1rem; outline: none; }
-.picker-list { display: flex; flex-direction: column; gap: 1px; max-height: 55dvh; padding: 6px; overflow-y: auto; }
+.picker-list { display: flex; flex-direction: column; gap: 1px; max-height: 55dvh; padding: 6px; overflow-y: auto; scrollbar-gutter: stable; }
 .picker-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 12px 9px calc(12px + var(--indent, 0) * 14px); border-radius: 6px; text-align: left; }
 .picker-item.active { background: var(--surface-hover); box-shadow: inset 3px 0 0 var(--accent); }
 .picker-item.create { color: var(--accent); }
@@ -411,7 +411,10 @@ select.input { cursor: pointer; }
   line-height: 1.5;
 }
 
-.list-empty { padding: 48px 24px; color: var(--text-dim); font-size: 0.88rem; text-align: center; }
+.list-empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 48px 24px; color: var(--text-dim); font-size: 0.88rem; text-align: center; }
+.list-empty p { margin: 0; }
+.list-empty-detail { font-size: 0.8rem; }
+.reader-bar { display: none; }
 .list-more { display: block; width: 100%; padding: 14px; color: var(--text-muted); font-size: 0.82rem; }
 .list-more:hover { color: var(--text); }
 
@@ -634,10 +637,22 @@ select.compose-input { cursor: pointer; }
   /* Sticky with a background, iOS 26 extends its colour under the status
      bar instead of blurring the top of the page. */
   .pane-header { position: sticky; top: 0; z-index: 10; background: var(--bg); padding: max(8px, env(safe-area-inset-top)) 8px 8px; height: auto; min-height: 52px; }
-  /* "‹ Inbox" back to the list, as every pushed page. */
-  .back-button { display: inline-flex; gap: 2px; width: auto; padding: 0 6px 0 0; color: var(--accent); font-size: var(--fs-lg); }
-  .back-button .icon-arrowLeft { display: none; }
-  .back-label-phone { display: inline-flex; align-items: center; gap: 2px; }
+  /* The reader's exit is the bottom bar (Archive, Delete, Back), not a Back at the top. */
+  .back-button, .desktop-only { display: none; }
+  body.has-tabbar .reader-pane { padding-bottom: 0; } /* the tab bar is hidden while reading */
+  .reader-bar {
+    margin-top: auto;
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    display: flex;
+    gap: 8px;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .reader-bar .button { flex: 1; height: 48px; justify-content: center; border-radius: var(--r-xl); font-size: var(--fs-lg); }
+  .reader-bar .danger-text { color: var(--danger); }
   /* Large title; in a folder, "‹ Folders" above it goes back. */
   .pane-header { flex-wrap: wrap; align-items: flex-end; padding: max(14px, env(safe-area-inset-top)) 8px 10px 16px; border-bottom: none; }
   .list-title { flex: 1 1 auto; font-size: var(--fs-title); font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; white-space: normal; }

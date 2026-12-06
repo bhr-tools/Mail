@@ -448,7 +448,6 @@ export function openSearchPage(app, { query = '' } = {}) {
     className: 'search-page',
     body: [
       h('div', { class: 'search-header' },
-        h('button', { type: 'button', class: 'icon-button', title: 'Close (Esc)', onclick: () => modal.close() }, icon('chevronLeft')),
         h('div', { class: 'picker-search' }, icon('search'), input),
         phone ? filtersButton : count),
       phone ? summary : h('div', { class: 'search-filters' },

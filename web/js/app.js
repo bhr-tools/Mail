@@ -60,6 +60,7 @@ class App {
       threads: [],
       more: false,
       loading: true,
+      loadError: '', // why the list failed to load (the list offers Retry)
       cursor: 0,
       selected: new Set(), // thread keys
       open: null, // key of the open conversation
@@ -139,6 +140,7 @@ class App {
     const limit = keep ? Math.min(200, Math.max(PAGE, this.state.threads.length)) : PAGE;
     if (!keep) {
       this.state.loading = true;
+      this.state.loadError = '';
       this.state.threads = [];
       renderList(this);
     }
@@ -146,10 +148,21 @@ class App {
     try {
       list = search ? await api.search(search.query, 0, limit) : await api.threads(view.role, view.account, 0, limit);
     } catch (err) {
-      if (seq === this.listSeq) toast(err.message, { type: 'error' });
+      if (seq !== this.listSeq) return;
+      // Never "Loading…" for ever: the error and Retry on the empty list. A
+      // reload that keeps the rows (keep) leaves them as they were.
+      this.state.loading = false;
+      if (!keep) {
+        this.state.loadError = err.message;
+        renderList(this);
+      } else {
+        this.sayOnce(err);
+      }
       return;
     }
     if (seq !== this.listSeq) return;
+    this.state.loadError = '';
+    this.loadFailed = false;
     const before = this.state.threads[this.state.cursor];
     this.state.threads = list;
     this.state.more = list.length === limit;
@@ -182,6 +195,13 @@ class App {
     }
   }
 
+  /** One discreet message for a failure that repeats (a refresh after each change), not one per attempt. */
+  sayOnce(err) {
+    if (err.status === 401 || this.loadFailed) return;
+    this.loadFailed = true;
+    toast(err.message, { type: 'error' });
+  }
+
   /** Reloads what is shown, after a change on the server. */
   async refresh() {
     try {
@@ -189,7 +209,7 @@ class App {
       await this.loadThreads({ keep: true });
       await this.refreshReader();
     } catch (err) {
-      if (err.status !== 401) console.warn(err);
+      this.sayOnce(err);
     }
   }
 
@@ -225,13 +245,25 @@ class App {
     if (!moved) return;
     accounts.splice(index, 0, moved);
     if (accounts.every((a, i) => a === this.state.accounts[i])) return;
-    this.state.accounts = accounts;
+    const before = this.state.accounts.map((a) => a.id);
+    // Quiet: the order is seen at once; u puts it back.
+    const entry = this.undos.push({ label: 'Account order changed', undo: () => this.setAccountOrder(before) }, { quiet: true });
+    if (!await this.setAccountOrder(accounts.map((a) => a.id))) entry.cancel();
+  }
+
+  /** Saves an order of the accounts, shown at once; false (and the saved order back) if the server refuses. */
+  async setAccountOrder(ids) {
+    const previous = this.state.accounts;
+    this.state.accounts = ids.map((id) => this.accountOf(id)).filter(Boolean);
     renderSidebar(this);
     try {
-      await api.setAccountOrder(accounts.map((a) => a.id));
+      await api.setAccountOrder(ids);
+      return true;
     } catch (err) {
       toast(err.message, { type: 'error' });
+      this.state.accounts = previous;
       await this.loadAccounts().catch(() => {});
+      return false;
     }
   }
 
@@ -266,6 +298,14 @@ class App {
   colorOf(id) {
     const i = this.state.accounts.findIndex((a) => a.id === id);
     return COLORS[Math.max(0, i) % COLORS.length];
+  }
+
+  /** The main action of an empty list: write in Drafts, else look for mail. */
+  emptyAction() {
+    if (this.state.view.role === 'drafts') {
+      return h('button', { type: 'button', class: 'button primary', onclick: () => this.compose() }, 'New message');
+    }
+    return h('button', { type: 'button', class: 'button primary', onclick: () => this.syncNow() }, 'Check for new mail');
   }
 
   emptyText() {
@@ -760,7 +800,22 @@ class App {
       const { role } = await api.createFolder(account, name, parent);
       if (!this.isExpanded(account)) this.toggleExpanded(account);
       await this.loadAccounts();
-      toast(`Folder ${folderLabel(role)} created`);
+      // Undone by deleting it again: it is empty, and nothing else has used it.
+      this.undos.push({
+        label: `Folder ${folderLabel(role)} created`,
+        undo: async () => {
+          try {
+            await api.deleteFolder(account, role);
+          } catch (err) {
+            toast(err.message, { type: 'error' });
+            return false;
+          }
+          if (this.state.view.role === role) this.setView('inbox');
+          await this.loadAccounts();
+          return true;
+        },
+      }, { quiet: true });
+      toast(`Folder ${folderLabel(role)} created`, { action: { label: 'Undo', run: () => this.undos.run() } });
       return role.slice('folder:'.length);
     } catch (err) {
       toast(err.message, { type: 'error' });
@@ -929,7 +984,7 @@ class App {
       custom ? { label: 'Move to…', icon: 'folder', run: () => this.pickFolderParent(account.id, folder.role) } : null,
       custom ? { label: 'Delete', icon: 'trash', danger: true, run: () => this.deleteFolder(account.id, folder.role) } : null,
       'separator',
-      { label: 'Synchronize', icon: 'refresh', run: () => api.sync(account.id) },
+      { label: 'Synchronize', icon: 'refresh', run: () => this.syncNow({ account: account.id }) },
     ], { title: folderLabel(folder.role) });
   }
 
@@ -939,7 +994,7 @@ class App {
     openContextMenu(e, [
       { label: 'New folder', icon: 'plus', run: () => this.newFolder(account.id) },
       { label: open ? 'Show the inbox only' : 'Show every folder', icon: 'chevronRight', hint: '+', run: () => this.toggleExpanded(account.id) },
-      { label: 'Synchronize', icon: 'refresh', run: () => api.sync(account.id) },
+      { label: 'Synchronize', icon: 'refresh', run: () => this.syncNow({ account: account.id }) },
     ], { title: account.name });
   }
 
@@ -974,9 +1029,23 @@ class App {
     openCompose(this, api.compose('draft', id));
   }
 
+  /** Moves a saved draft to the trash (Undo brings it back). */
   async deleteDraft(id) {
     try {
-      await api.act('delete', 'drafts', { messages: [id] });
+      const { undo } = await api.act('trash', 'drafts', { messages: [id] });
+      if (undo.length) {
+        this.undos.push({
+          label: 'Draft deleted',
+          undo: async () => {
+            try {
+              await api.undo(undo);
+            } finally {
+              this.refresh();
+            }
+            return true;
+          },
+        });
+      }
       if (this.state.view.role === 'drafts') this.loadThreads({ keep: true });
     } catch (err) {
       toast(err.message, { type: 'error' });
@@ -1116,10 +1185,10 @@ class App {
     openHelp('Keyboard shortcuts', this.keyTable());
   }
 
-  async syncNow({ quiet = false } = {}) {
+  async syncNow({ quiet = false, account = '' } = {}) {
     try {
       // Pulled: the hint stays long enough to be read.
-      await Promise.all([api.sync(), quiet && new Promise((r) => setTimeout(r, 700))]);
+      await Promise.all([api.sync(account || undefined), quiet && new Promise((r) => setTimeout(r, 700))]);
       if (!quiet) toast('Checking for new mail…');
     } catch (err) {
       toast(err.message, { type: 'error' });

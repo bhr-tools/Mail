@@ -115,7 +115,14 @@ export class SyncEngine {
     const op = { id: newId(), type, args: structuredClone(args) };
     const before = this.state;
     const result = this.reduce(this.state, op);
-    op.seq = await this.storage.addOp(op);
+    try {
+      op.seq = await this.storage.addOp(op);
+    } catch (err) {
+      // Not stored, so not sent: the screen must not show it as done.
+      this.rebuild();
+      this.channel?.postMessage('changed');
+      throw err;
+    }
     this.queue.push(op);
     // A server answer may have replaced the state while the op was being
     // stored: that state does not know this change yet.

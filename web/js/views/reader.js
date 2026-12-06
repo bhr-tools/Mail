@@ -166,9 +166,9 @@ export async function loadBody(app, c) {
   renderBody(app, c);
 }
 
-function actionButton(label, iconName, key, run, { on = false, optional = false } = {}) {
+function actionButton(label, iconName, key, run, { on = false, optional = false, desktop = false } = {}) {
   return h('button', {
-    type: 'button', class: ['icon-button', on && 'on', optional && 'optional'], title: `${label} (${key})`, attrs: { 'aria-label': label }, onclick: run,
+    type: 'button', class: ['icon-button', on && 'on', optional && 'optional', desktop && 'desktop-only'], title: `${label} (${key})`, attrs: { 'aria-label': label }, onclick: run,
   }, icon(iconName));
 }
 
@@ -179,7 +179,8 @@ export function renderReader(app) {
     el.replaceChildren(h('div', { class: 'reader-empty' },
       icon('mail'),
       h('p', null, 'No conversation open.'),
-      h('p', null, h('kbd', null, 'j'), ' ', h('kbd', null, 'k'), ' to move.')));
+      // The keys are for a keyboard: no hint on a phone (the kit hides .key-hint there).
+      h('p', { class: 'key-hint' }, h('kbd', null, 'j'), ' ', h('kbd', null, 'k'), ' to move.')));
     return;
   }
   const latest = r.messages[0];
@@ -187,12 +188,11 @@ export function renderReader(app) {
   const unread = r.messages.some((m) => !m.seen);
   const role = r.view;
   const header = h('header', { class: 'reader-header' },
-    h('button', { type: 'button', class: 'icon-button back-button', title: 'Back', onclick: () => app.closeReader() },
-      icon('arrowLeft'), h('span', { class: 'back-label-phone' }, icon('chevronLeft'), app.listName())),
+    h('button', { type: 'button', class: 'icon-button back-button', title: 'Back', onclick: () => app.closeReader() }, icon('arrowLeft')),
     h('h2', { class: 'reader-subject' }, r.subject || '(no subject)'),
     h('div', { class: 'reader-actions' },
-      role === 'inbox' ? actionButton('Done', 'done', 'A', () => app.act('done')) : actionButton('Move to inbox', 'inbox', 'I', () => app.act('inbox')),
-      role === 'trash' ? null : actionButton('Trash', 'trash', 'd', () => app.act('trash')),
+      role === 'inbox' ? actionButton('Done', 'done', 'A', () => app.act('done'), { desktop: true }) : actionButton('Move to inbox', 'inbox', 'I', () => app.act('inbox'), { desktop: true }),
+      role === 'trash' ? null : actionButton('Trash', 'trash', 'd', () => app.act('trash'), { desktop: true }),
       actionButton(unread ? 'Mark as read' : 'Mark as unread', unread ? 'mailOpen' : 'mail', 'u', () => app.act(unread ? 'read' : 'unread'), { optional: true }),
       actionButton(starred ? 'Unstar' : 'Star', 'star', 's', () => app.act(starred ? 'unstar' : 'star'), { on: starred }),
       actionButton('Move to…', 'folder', 'm', () => app.openMoveMenu(), { optional: true }),
@@ -238,14 +238,23 @@ export function renderReader(app) {
   // the header keeps the actions only.
   const title = h('h1', { class: 'reader-title' }, r.subject || '(no subject)');
   const foot = replyBar || document.createTextNode('');
+  // Phones: the main actions at the bottom, within thumb reach (the header
+  // keeps the star and more). Back is the swipe from the edge, too.
+  const bar = h('nav', { class: 'reader-bar', attrs: { 'aria-label': 'Conversation actions' } },
+    role === 'inbox'
+      ? h('button', { type: 'button', class: 'button', onclick: () => app.act('done') }, icon('done'), 'Archive')
+      : h('button', { type: 'button', class: 'button', onclick: () => app.act('inbox') }, icon('inbox'), 'Inbox'),
+    role === 'trash' ? null : h('button', { type: 'button', class: 'button danger-text', onclick: () => app.act('trash') }, icon('trash'), 'Delete'),
+    h('button', { type: 'button', class: 'button', onclick: () => app.closeReader() }, icon('arrowLeft'), 'Back'));
   if (list.parentNode === el) {
     r.header.replaceWith(header);
     r.title.replaceWith(title);
     r.foot.replaceWith(foot);
+    r.bar.replaceWith(bar);
   } else {
-    el.replaceChildren(header, title, foot, list);
+    el.replaceChildren(header, title, foot, list, bar);
   }
-  Object.assign(r, { header, title, foot });
+  Object.assign(r, { header, title, foot, bar });
 }
 
 /** Scrolls the focused message into view. */

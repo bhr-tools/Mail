@@ -10,3 +10,5 @@ checked in the other apps.
 - e2e: `nix shell nixpkgs#go -c tests/e2e/run.sh` (build tag `e2e` serves sample mail;
   `MAIL_E2E_ACCOUNTS="perso:Perso,inp:INP"` gives several accounts)
 - Screenshots: `APP=Mail TAGS=e2e SCRIPT=shots-mail.py ~/Dev/bhr-tools/Kit/tools/run.sh <rev|WORK> <port> <dir>`
+
+Phone rules (Ben, 12-06): the reader's exit is a bottom bar Archive · Delete · Back (no "‹ Inbox" at the top; swipe-back stays); a swipe left on a thread archives it (outside the inbox: back to the inbox), swipe right moves; the search page has its exit at the bottom (Close), no top chevron.

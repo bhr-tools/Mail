@@ -31,7 +31,7 @@ let popover = null; // { el, backdrop, anchor, onClose }
 
 /**
  * Shows `content` next to `anchor` (desktop) or as a bottom sheet with a
- * title and a close button (phone). `point` ({ x, y }) places it at the
+ * title and a Cancel button at the bottom (phone). `point` ({ x, y }) places it at the
  * pointer instead of under the anchor (context menus). Only one popover is
  * open at a time. Returns a function closing it.
  */
@@ -39,11 +39,12 @@ export function openPopover(anchor, content, { onClose, title, className = '', p
   closePopover();
   const sheet = isMobile();
   const el = h('div', { class: ['popover', sheet && 'sheet', className], attrs: { role: 'dialog' } },
-    sheet ? h('div', { class: 'sheet-head' },
-      h('div', { class: 'sheet-title' }, title || ''),
-      h('button', { type: 'button', class: 'icon-button', title: 'Close', attrs: { 'aria-label': 'Close' }, onclick: () => closePopover() }, icon('close')))
-      : null,
-    content);
+    sheet && title ? h('div', { class: 'sheet-head' }, h('div', { class: 'sheet-title' }, title)) : null,
+    content,
+    // One exit, at the bottom (D7), besides a tap outside.
+    sheet ? h('div', { class: 'sheet-foot' },
+      h('button', { type: 'button', class: 'button', onclick: () => closePopover() }, 'Cancel'))
+      : null);
   const backdrop = sheet ? h('div', { class: 'sheet-backdrop', onclick: () => closePopover() }) : null;
   if (backdrop) document.body.append(backdrop);
   document.body.append(el);
@@ -142,40 +143,38 @@ const modals = []; // stack, top last
 
 /**
  * Opens a modal dialog: centred on a desktop, a full-screen page pushed from
- * the right on a phone, closed by its back button or a swipe from the left
- * edge.
+ * the right on a phone. One exit, at the bottom (D7): the header holds only
+ * the title; the footer holds the buttons, and a dialog without one gets a
+ * footer with its close button (and the action). Esc, a click outside
+ * (desktop) and a swipe from the left edge (phone) close it too.
  *   title     header text (omit for a custom header inside `body`; '' for a
  *             header with no title)
- *   back      text of the close button on phones (default "Cancel" for
- *             forms, "Back" otherwise). With a footer and no `back`, phones
- *             leave it out: the footer's own Cancel / Done is in thumb reach
- *   action    { label, run }: a header button (phones: on the right)
+ *   back      text of the close button put in the footer: default "Cancel"
+ *             with an action, "Close" otherwise. Given with a footer, the
+ *             button is put first in it (a recipe sheet: Back | Edit)
+ *   action    { label, run }: the main button, in the generated footer
  *   body      element(s)
- *   footer    element(s), typically buttons
+ *   footer    element(s), typically buttons (then nothing is added unless
+ *             `back` is given)
  *   dismissible  false for dialogs that must not be closed (login)
  *   onClose   called once when the modal closes
- *   onEscape  overrides what Escape, the back button and the swipe do
+ *   onEscape  overrides what Escape, the close button and the swipe do
  *             (default: close) — e.g. to ask "Discard changes?"
  * Returns { el, overlay, action, close }.
  */
 export function openModal({ title, back, action, body, footer, className = '', dismissible = true, autofocus = true, onClose, onEscape }) {
-  // Pages that only show something go back; forms are cancelled.
-  const footerCloses = back == null && !!footer;
-  back ??= action || footer ? 'Cancel' : 'Back';
-  const actionButton = action
-    ? h('button', { type: 'button', class: 'modal-action', onclick: () => action.run() }, action.label)
+  const backLabel = String(back ?? (action ? 'Cancel' : 'Close')).replace(/^[←‹<]\s*/, '');
+  const backButton = dismissible && (back != null || !footer)
+    ? h('button', { type: 'button', class: 'button modal-back', onclick: () => handle.onEscape() }, backLabel)
     : null;
-  const box = h('div', { class: ['modal', className, footerCloses && 'footer-closes'], tabIndex: -1, attrs: { role: 'dialog', 'aria-modal': 'true' } },
-    title != null ? h('div', { class: 'modal-header' },
-      dismissible
-        ? h('button', { type: 'button', class: 'modal-close', title: 'Close (Esc)', attrs: { 'aria-label': back }, onclick: () => handle.onEscape() },
-          h('span', { class: 'close-text' }, icon('chevronLeft'), back), icon('close'))
-        : null,
-      h('h2', { class: 'modal-title' }, title),
-      actionButton || h('span', { class: 'modal-spacer' }))
-      : null,
+  const actionButton = action
+    ? h('button', { type: 'button', class: 'button primary modal-action', onclick: () => action.run() }, action.label)
+    : null;
+  const foot = [backButton, footer, actionButton].flat().filter(Boolean);
+  const box = h('div', { class: ['modal', className], tabIndex: -1, attrs: { role: 'dialog', 'aria-modal': 'true' } },
+    title != null ? h('div', { class: 'modal-header' }, h('h2', { class: 'modal-title' }, title)) : null,
     h('div', { class: 'modal-body' }, body),
-    footer ? h('div', { class: 'modal-footer' }, footer) : null);
+    foot.length ? h('div', { class: 'modal-footer' }, foot) : null);
   const overlay = h('div', { class: 'modal-overlay' }, box);
   overlay.addEventListener('mousedown', (e) => {
     if (e.target === overlay && dismissible) handle.onEscape();

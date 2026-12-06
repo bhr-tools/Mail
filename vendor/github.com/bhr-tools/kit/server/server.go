@@ -84,8 +84,12 @@ type Options struct {
 	Web     fs.FS        // the app's files, index.html at the root
 	Ping    func() error // /healthz answers 503 when it fails (nil: always ok)
 	Offline bool         // serve /sw.js, which keeps the app and kit files offline
-	CSP     string       // default DefaultCSP
-	Extra   func(mux *http.ServeMux)
+	// ReadOffline (with Offline) also keeps the last answer of each GET
+	// /api/ call: without network the app opens on its last copy, read only
+	// (kit js/connection.js shows it). For apps without kit sync.
+	ReadOffline bool
+	CSP         string // default DefaultCSP
+	Extra       func(mux *http.ServeMux)
 }
 
 // Handler routes /api/, /healthz, /kit/, /sw.js and the web app.
@@ -109,7 +113,7 @@ func Handler(o Options) http.Handler {
 	}
 	mux.Handle("/kit/", NoCache(http.StripPrefix("/kit", http.FileServerFS(kitFiles))))
 	if o.Offline {
-		mux.Handle("GET /sw.js", serviceWorker(o.Web, kitFiles))
+		mux.Handle("GET /sw.js", serviceWorker(o.Web, kitFiles, o.ReadOffline))
 	}
 	if o.Extra != nil {
 		o.Extra(mux)
@@ -127,7 +131,7 @@ func Handler(o Options) http.Handler {
 // serviceWorker serves the kit's sw.js prefixed with the files to keep for
 // offline use (the app's and the kit's, under /kit/) and a version that
 // changes with any of them.
-func serviceWorker(app, kit fs.FS) http.Handler {
+func serviceWorker(app, kit fs.FS, readAPI bool) http.Handler {
 	files := []string{}
 	sum := sha256.New()
 	add := func(fsys fs.FS, prefix string) {
@@ -162,7 +166,8 @@ func serviceWorker(app, kit fs.FS) http.Handler {
 	}
 	sum.Write(src)
 	list, _ := json.Marshal(files)
-	body := fmt.Sprintf("const VERSION = %q;\nconst FILES = %s;\n%s", hex.EncodeToString(sum.Sum(nil))[:16], list, src)
+	fmt.Fprint(sum, readAPI)
+	body := fmt.Sprintf("const VERSION = %q;\nconst FILES = %s;\nconst READ_API = %t;\n%s", hex.EncodeToString(sum.Sum(nil))[:16], list, readAPI, src)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
