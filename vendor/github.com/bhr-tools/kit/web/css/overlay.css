@@ -247,6 +247,7 @@
 .kit-suggest-item {
   display: flex;
   align-items: center;
+  gap: 8px;
   width: 100%;
   padding: 8px 10px;
   border-radius: var(--r-sm);

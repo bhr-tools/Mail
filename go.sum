@@ -1,7 +1,7 @@
 github.com/aymerick/douceur v0.2.0 h1:Mv+mAeH1Q+n9Fr+oyamOlAkUNPWPlA8PPGR0QAaYuPk=
 github.com/aymerick/douceur v0.2.0/go.mod h1:wlT5vV2O3h55X9m7iVYN0TBM0NH/MmbLnd30/FjWUq4=
-github.com/bhr-tools/kit v0.1.31 h1:p6kD9C07ni/j+/vC5pdZcCt7QkDPBiehsh35yLY/sYk=
-github.com/bhr-tools/kit v0.1.31/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
+github.com/bhr-tools/kit v0.1.34 h1:ZE9Q4DTk5/cyf+GReZss5fP3FbwCcNXH2GjUKB1Vq3w=
+github.com/bhr-tools/kit v0.1.34/go.mod h1:eqpArrnK8IMsM8jMn8xvnRdVXV53T4UMb4vsz9Yly7o=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
 github.com/dustin/go-humanize v1.1.0/go.mod h1:hc1CvRkJMsgxqjmjMQF3QNRAZBwY8AXBAzKYoSX9sFI=
 github.com/emersion/go-imap/v2 v2.0.0-beta.8 h1:5IXZK1E33DyeP526320J3RS7eFlCYGFgtbrfapqDPug=

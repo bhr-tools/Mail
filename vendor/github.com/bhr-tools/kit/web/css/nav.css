@@ -5,7 +5,7 @@
 
 /* The round + of a phone view (bottom right, above the tab bar, in thumb
    reach): <button class="fab">. Phones only; hidden under dialogs and while
-   selecting. A toast leaves it free. */
+   selecting. A toast keeps the full width and sits above it. */
 .fab { display: none; }
 @media (max-width: 768px) {
   .fab {
@@ -26,7 +26,7 @@
   .fab[hidden], body.has-modal .fab, body.selecting .fab { display: none; }
   .fab .icon svg { width: 24px; height: 24px; stroke-width: 2.5; }
   .fab:active { transform: scale(0.94); }
-  body:not(.has-modal):not(.selecting):has(.fab:not([hidden])) .toast { right: 88px; }
+  body:not(.has-modal):not(.selecting):has(.fab:not([hidden])) .toast { bottom: calc(var(--tabbar-h) + 84px + env(safe-area-inset-bottom)); }
 }
 
 /* Password forms. */

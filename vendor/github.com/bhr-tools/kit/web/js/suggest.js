@@ -17,14 +17,21 @@ export function rankSuggestions(values, query) {
 
 /**
  * Wires the panel to `input`.
- *   values()        the existing values (strings)
+ *   values(typed)   the existing values (strings); with nothing typed, an app
+ *                   may give a shorter list (Focus: this month's projects)
  *   title(typed)    the panel's header ('Types', 'Matching types'…)
  *   newLabel(typed) the entry of a value not in the list ('New type “x”'); none if omitted
  *   empty           the text of an empty list
  *   onChoose(value) a value was picked (the field already holds it)
- * Returns { open, close, isOpen, destroy }.
+ *   decorate(entry) optional node before an entry's text ({ value, isNew }: a colour dot)
+ *   canOpen()       false keeps the panel closed (Focus: while the timer runs)
+ *   onToggle(open)  the panel opened or closed
+ * Returns { open(query?), close, isOpen, destroy }.
  */
-export function attachSuggest(input, { values, title = () => '', newLabel = null, empty = 'Nothing yet: type a value', onChoose = () => {} }) {
+export function attachSuggest(input, {
+  values, title = () => '', newLabel = null, empty = 'Nothing yet: type a value', onChoose = () => {},
+  decorate = null, canOpen = () => true, onToggle = () => {},
+}) {
   const panel = h('div', { class: 'kit-suggest', hidden: true, attrs: { role: 'listbox' } });
   let items = [];
   let active = -1;
@@ -52,6 +59,7 @@ export function attachSuggest(input, { values, title = () => '', newLabel = null
     panel.hidden = true;
     panel.remove();
     active = -1;
+    onToggle(false);
   }
 
   function choose(i) {
@@ -65,9 +73,10 @@ export function attachSuggest(input, { values, title = () => '', newLabel = null
     onChoose(entry.value);
   }
 
-  function open() {
-    const typed = input.value.trim();
-    const all = values();
+  function open(query = input.value) {
+    if (!canOpen()) return;
+    const typed = query.trim();
+    const all = values(typed);
     items = rankSuggestions(all, typed).map((v) => ({ value: v }));
     const known = all.some((v) => v.toLowerCase() === typed.toLowerCase());
     if (typed && newLabel && !known) items.push({ value: typed, label: newLabel(typed), isNew: true });
@@ -83,8 +92,8 @@ export function attachSuggest(input, { values, title = () => '', newLabel = null
         // The focus stays in the field: the choice happens on click.
         onpointerdown: (e) => e.preventDefault(),
         onclick: () => choose(i),
-      }, h('span', {}, entry.label || entry.value))));
-    if (panel.hidden) { panel.hidden = false; document.body.append(panel); }
+      }, decorate ? decorate(entry) : null, h('span', {}, entry.label || entry.value))));
+    if (panel.hidden) { panel.hidden = false; document.body.append(panel); onToggle(true); }
     place();
     highlight(typed && items.length && !items[0].isNew ? 0 : -1);
   }

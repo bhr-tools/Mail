@@ -49,6 +49,13 @@ const ACTION_LABELS = {
   done: 'Archived', trash: 'Moved to the trash', inbox: 'Moved to the inbox', read: 'Marked as read',
   unread: 'Marked as unread', star: 'Starred', unstar: 'Star removed', delete: 'Deleted',
 };
+/** The kit's round + is not over the folders or a mail; hidden (not only
+ * undrawn) so that a toast keeps its place at the bottom there. */
+function syncFab() {
+  const fab = document.getElementById('fab');
+  if (fab) fab.hidden = ['reading', 'show-folders'].some((c) => document.body.classList.contains(c));
+}
+
 const MOVES = new Set(['done', 'trash', 'inbox', 'move', 'delete']);
 
 class App {
@@ -481,6 +488,7 @@ class App {
       messages: [], focused: 0, expanded: new Set(), cards: new Map(),
     };
     document.body.classList.add('reading');
+    syncFab();
     updateRows(this);
     renderReader(this);
     $('reader').scrollTop = 0;
@@ -535,6 +543,7 @@ class App {
     this.state.open = null;
     this.state.reader = null;
     document.body.classList.remove('reading');
+    syncFab();
     renderReader(this);
     updateRows(this);
   }
@@ -583,6 +592,15 @@ class App {
   startSelecting() {
     this.state.selecting = true;
     this.renderSelectionBar();
+  }
+
+  /** A long press on a row (phone): select mode, with this row selected. */
+  holdRow(index) {
+    const t = this.state.threads[index];
+    if (!t) return;
+    this.state.selecting = true;
+    if (!this.state.selected.has(threadKey(t))) this.toggleRow(index);
+    else this.renderSelectionBar();
   }
 
   /** A tap on a row in select mode: adds or removes it from the selection. */
@@ -1339,11 +1357,13 @@ class App {
   showFolders() {
     this.closeReader();
     document.body.classList.add('show-folders');
+    syncFab();
     this.renderTabs();
   }
 
   hideFolders() {
     document.body.classList.remove('show-folders');
+    syncFab();
     this.renderTabs();
   }
 

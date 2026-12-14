@@ -66,6 +66,12 @@ def swipe(page, dx, lift=True):
     }""", [dx, lift])
 
 
+def after_drag(page):
+    """The kit swallows the click and the menu that end a drag for 350 ms
+    (pointer.js); a person never clicks again that fast, the test waits."""
+    page.wait_for_timeout(400)
+
+
 def setup(page):
     page.goto(BASE)
     page.get_by_placeholder("At least 4 characters").fill(PASSWORD)
@@ -448,6 +454,7 @@ def desktop(browser):
     assert page.locator(".thread-row.dragging").count() == 1, "the dragged row was drawn again"
     shot(page, "06b-drag-to-folder")
     page.mouse.up()
+    after_drag(page)
     expect(page.locator(".toast")).to_contain_text("Moved to Receipts")
     expect(rows(page)).to_have_count(count - 1)
     page.keyboard.press("u")
@@ -514,6 +521,7 @@ def desktop(browser):
     expect(page.locator(".nav-section")).to_have_class(re.compile("drop-target"))
     shot(page, "06e-folder-drag")
     page.mouse.up()
+    after_drag(page)
     expect(robotics).to_have_attribute("data-role", "folder:Robotics")
     page.keyboard.press("u")
     expect(robotics).to_have_attribute("data-role", "folder:Projects/Robotics")
@@ -617,6 +625,8 @@ def phone(browser):
     expect(page.locator(".reader-title")).to_be_visible()
     expect(page.locator(".reader-subject")).to_be_hidden()
     expect(page.locator(".list-pane")).to_be_hidden()
+    # The + is hidden (not only undrawn): a toast stays at the bottom here.
+    expect(page.locator(".fab")).to_have_attribute("hidden", "")
     shot(page, "09-phone-reader")
     # The bottom bar: Archive, Delete, Back; no Back at the top.
     expect(page.locator(".reader-bar button")).to_have_text(["Archive", "Delete", "Back"])
@@ -626,7 +636,7 @@ def phone(browser):
     page.locator(".reader-bar").get_by_role("button", name="Back").tap()
     expect(page.locator(".list-pane")).to_be_visible()
 
-    # Swipes: right to move, left to archive (u brings it back).
+    # Swipes: right to move, left to delete (u brings it back).
     swipe(page, -200, lift=False)
     expect(page.locator(".swipe.armed .swipe-left")).to_be_visible()
     shot(page, "08b-phone-swipe")
@@ -640,11 +650,43 @@ def phone(browser):
     expect(page.locator(".swipe.to-right")).to_have_count(0)
     expect(page.locator(".modal.picker")).to_have_count(0)
     swipe(page, -250)
-    expect(page.locator(".toast")).to_contain_text("Archived")
+    expect(page.locator(".toast")).to_contain_text("Moved to the trash")
     expect(rows(page)).to_have_count(count - 1)
     expect(page.locator(".reader-title")).to_be_hidden()
+    # The toast takes the whole width, above the round +.
+    toast, fab = rect(page.locator(".toast")), rect(page.locator(".fab"))
+    width = page.viewport_size["width"]
+    assert toast["x"] <= 16 and toast["x"] + toast["width"] >= width - 16, f"toast not full width: {toast}"
+    assert toast["y"] + toast["height"] <= fab["y"], f"toast over the +: {toast} {fab}"
+    shot(page, "08c-phone-toast")
     page.keyboard.press("u")
     expect(rows(page)).to_have_count(count)
+
+    # A long press selects the conversation; a tap then selects another,
+    # and no context menu opens.
+    page.evaluate("""() => {
+        const row = document.querySelector('.thread-row');
+        const r = row.getBoundingClientRect();
+        row.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 8, pointerType: 'touch', isPrimary: true, clientX: r.x + 40, clientY: r.y + 20, bubbles: true }));
+    }""")
+    page.wait_for_timeout(600)
+    page.evaluate("""() => {
+        const row = document.querySelector('.thread-row');
+        const r = row.getBoundingClientRect();
+        const o = { pointerId: 8, pointerType: 'touch', isPrimary: true, clientX: r.x + 40, clientY: r.y + 20, bubbles: true };
+        row.dispatchEvent(new MouseEvent('contextmenu', { ...o, cancelable: true }));
+        row.dispatchEvent(new PointerEvent('pointerup', o));
+        row.click();
+    }""")
+    expect(page.locator(".thread-row.selected")).to_have_count(1)
+    expect(page.locator(".popover")).to_have_count(0)
+    expect(page.locator(".reader-title")).to_be_hidden()
+    rows(page).nth(1).tap()
+    expect(page.locator(".thread-row.selected")).to_have_count(2)
+    expect(page.locator(".selection-bar")).to_contain_text("2")
+    shot(page, "08e-phone-long-press")
+    page.locator(".selection-bar .selection-close").tap()
+    expect(page.locator(".thread-row.selected")).to_have_count(0)
 
     # Mail laid out for a desktop: a long subject that wraps, a 600 pixel
     # table scaled down to the width of the phone.

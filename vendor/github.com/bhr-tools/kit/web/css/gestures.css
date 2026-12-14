@@ -63,6 +63,8 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select:
 
 /* Swipe actions under a row (phones). */
 .swipe { position: relative; overflow: hidden; }
+/* A long press selects (swipeable's hold): no text selection, no callout. */
+.swipe.has-hold { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .swipe-action {
   position: absolute;
   inset: 0;

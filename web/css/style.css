@@ -698,8 +698,7 @@ select.compose-input { cursor: pointer; }
   .reply-bar kbd, .body-switch kbd, .images-banner kbd { display: none; }
 
   .statusbar { display: none; }
-  /* The kit's round + (nav.css); not over the folders or a mail. */
-  body.show-folders .fab, body.reading .fab { display: none; }
+  /* The kit's round + (nav.css) is hidden over the folders and a mail (syncFab). */
 }
 
 @media (prefers-reduced-motion: reduce) {

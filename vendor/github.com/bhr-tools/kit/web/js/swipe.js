@@ -5,6 +5,7 @@
 import { h, icon } from './dom.js';
 
 const START = 10; // pixels moved before a press is a swipe
+const HOLD = 450; // ms a still finger takes to be a long press
 const PULL = 70; // pixels pulled past the top to check for mail
 
 // A row drawn again under the finger would lose the swipe: while a finger is
@@ -29,17 +30,25 @@ function release() {
 /**
  * Makes `row` swipeable. `left` and `right` are the actions of a swipe that
  * way: { label, icon, className, away, run }. `away` slides the row out
- * before running (the row leaves the list). Returns the element to show.
+ * before running (the row leaves the list). `hold` runs when a finger stays
+ * still on the row (a long press: select it); the click and the context menu
+ * that follow are swallowed. Returns the element to show.
  */
-export function swipeable(row, { left, right }) {
-  const el = h('div', { class: 'swipe' },
+export function swipeable(row, { left, right, hold }) {
+  const el = h('div', { class: ['swipe', hold && 'has-hold'] },
     right ? h('div', { class: ['swipe-action', 'swipe-right', right.className] }, icon(right.icon), h('span', null, right.label)) : null,
     left ? h('div', { class: ['swipe-action', 'swipe-left', left.className] }, h('span', null, left.label), icon(left.icon)) : null,
     row);
   let start = null; // { x, y, id }
   let swiping = false;
   let dx = 0;
-  let swiped = false; // the click that ends a swipe is not a tap
+  let swiped = false; // the click that ends a swipe (or a long press) is not a tap
+  let timer = null;
+  let held = false;
+  const stopHold = () => {
+    clearTimeout(timer);
+    timer = null;
+  };
 
   const threshold = () => Math.min(140, el.clientWidth * 0.35);
   const chosen = () => (Math.abs(dx) > threshold() ? (dx < 0 ? left : right) : null);
@@ -57,12 +66,25 @@ export function swipeable(row, { left, right }) {
     start = { x: e.clientX, y: e.clientY, id: e.pointerId };
     pressed = true;
     swiping = false;
+    held = false;
     dx = 0;
+    stopHold();
+    if (hold) {
+      timer = setTimeout(() => {
+        timer = null;
+        if (!start || swiping) return;
+        held = true;
+        navigator.vibrate?.(10);
+        hold();
+      }, HOLD);
+    }
   });
   row.addEventListener('pointermove', (e) => {
     if (!start || e.pointerId !== start.id) return;
     const mx = e.clientX - start.x;
     const my = e.clientY - start.y;
+    if (held) return;
+    if (Math.abs(mx) > START || Math.abs(my) > START) stopHold();
     if (!swiping) {
       // A scroll of the list, not a swipe.
       if (Math.abs(my) > START && Math.abs(my) >= Math.abs(mx)) {
@@ -86,6 +108,13 @@ export function swipeable(row, { left, right }) {
   const end = (e, cancelled) => {
     if (!start || e.pointerId !== start.id) return;
     start = null;
+    stopHold();
+    if (held) {
+      swiped = true;
+      setTimeout(() => { swiped = false; held = false; }, 50);
+      release();
+      return;
+    }
     if (!swiping) {
       release();
       return;
@@ -115,6 +144,14 @@ export function swipeable(row, { left, right }) {
     e.preventDefault();
     e.stopPropagation();
   }, true);
+  // The long press of a finger is the hold, not the row's context menu.
+  if (hold) {
+    el.addEventListener('contextmenu', (e) => {
+      if (!start && !held && !swiped) return;
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+  }
   return el;
 }
 

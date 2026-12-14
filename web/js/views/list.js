@@ -59,14 +59,16 @@ function row(app, t, index) {
     },
     oncontextmenu: (e) => app.threadMenu(e, t, index),
   }, ...rowContent(app, t, { showAccount }));
-  // On a phone: swipe left to archive (the goal: empty the inbox in one
-  // gesture; elsewhere it brings the conversation back to the inbox), right to move.
+  // On a phone: swipe left to delete (the goal: empty the inbox in one
+  // gesture; in the trash it brings the conversation back to the inbox),
+  // right to move; a long press selects it (then a tap selects others).
   const role = app.roleOf(t);
   return swipeable(el, {
-    left: role === 'inbox'
-      ? { label: 'Archive', icon: 'done', away: true, run: () => app.act('done', { list: [t] }) }
-      : { label: 'Inbox', icon: 'inbox', away: true, run: () => app.act('inbox', { list: [t] }) },
+    left: role === 'trash'
+      ? { label: 'Inbox', icon: 'inbox', away: true, run: () => app.act('inbox', { list: [t] }) }
+      : { label: 'Delete', icon: 'trash', className: 'danger', away: true, run: () => app.act('trash', { list: [t] }) },
     right: { label: 'Move', icon: 'folder', className: 'move', run: () => app.openMoveMenu([t]) },
+    hold: () => app.holdRow(index),
   });
 }
 

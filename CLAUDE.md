@@ -11,4 +11,4 @@ checked in the other apps.
   `MAIL_E2E_ACCOUNTS="perso:Perso,inp:INP"` gives several accounts)
 - Screenshots: `APP=Mail TAGS=e2e SCRIPT=shots-mail.py ~/Dev/bhr-tools/Kit/tools/run.sh <rev|WORK> <port> <dir>`
 
-Phone rules (Ben, 12-06): the reader's exit is a bottom bar Archive · Delete · Back (no "‹ Inbox" at the top; swipe-back stays); a swipe left on a thread archives it (outside the inbox: back to the inbox), swipe right moves; the search page has its exit at the bottom (Close), no top chevron.
+Phone rules (Ben, 12-06): the reader's exit is a bottom bar Archive · Delete · Back (no "‹ Inbox" at the top; swipe-back stays); a swipe left on a thread deletes it (in the trash: back to the inbox), swipe right moves, a long press selects it (Ben, 12-14); the search page has its exit at the bottom (Close), no top chevron.

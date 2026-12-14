@@ -7,6 +7,8 @@
 //               the list nests;
 //   draggable() drops a row on a target (a folder, a project, a box), which
 //               lights up while the row is over it.
+//   dragTo()    drags one row anywhere on the page; the app says where it
+//               lands (a line, a target or both).
 // sortable() takes targets too: a task dragged onto a sidebar project.
 // Built on pointer.js (follow) and dropgaps.js. Styles: css/gestures.css.
 
@@ -18,6 +20,7 @@ let line = null;
 let ghost = null;
 let dragging = false;
 let deferred = null;
+const EDGE = 60; // px from the edge of a scroll area that starts the auto-scroll
 
 /**
  * True while a row is dragged: `render` then runs once it is dropped, so
@@ -63,53 +66,72 @@ function lightTarget(current, next) {
   return next;
 }
 
+/** Scrolls the area under the point when the point is near its top or bottom edge. */
+function autoScroll(selector, p) {
+  const area = selector && document.elementFromPoint(p.x, p.y)?.closest(selector);
+  if (!area) return;
+  const r = area.getBoundingClientRect();
+  if (p.y < r.top + EDGE) area.scrollTop -= Math.ceil((r.top + EDGE - p.y) / 4);
+  else if (p.y > r.bottom - EDGE) area.scrollTop += Math.ceil((p.y - r.bottom + EDGE) / 4);
+}
+
 /**
- * Starts dragging a row from a pointerdown. Shared by sortable and
- * draggable; `gaps(point)` (sortable) returns where the line goes, or null.
+ * Starts dragging a row from a pointerdown. locate(point, previous) says
+ * where it would land: { el } lights a target up, { line: { y, left, width } }
+ * draws the line, or null; drop(place) runs on a drop that has a place.
  */
-function drag(down, row, { key, label, gaps, targets, onDrop, onDropOn, onClick, immediate, lifted = () => [row] }) {
-  let over = null;
+function drag(down, row, { label, locate, drop, onStart, onEnd, onClick, immediate, scroll, lifted = () => [row] }) {
   let place = null;
-  // sortable: the rows that leave the list during the drag; draggable: the
-  // row stays in place, faded.
+  let over = null;
+  let last = null;
+  // The rows that leave the list during the drag (a row dropped on a target
+  // only: it stays in place, faded).
   let gone = [];
+  const update = () => {
+    place = locate(last, place);
+    over = lightTarget(over, place?.el ? place : null);
+    showLine(place?.line);
+  };
+  // A wheel or the auto-scroll moves the rows under a still pointer.
+  const scrolled = () => last && update();
   follow(down, {
     onStart(p) {
       dragging = true;
       row.classList.add('dragging');
-      if (gaps) {
-        gone = lifted();
-        for (const r of gone) r.classList.add('drag-source');
-      }
+      gone = lifted();
+      for (const r of gone) r.classList.add('drag-source');
+      document.addEventListener('scroll', scrolled, true);
+      onStart?.();
       showGhost(label?.(row), p);
     },
     onMove(p) {
+      last = p;
       showGhost(label?.(row), p);
-      over = lightTarget(over, targetAt(targets, p, key));
-      place = over ? null : gaps?.(p) ?? null;
-      showLine(place);
+      autoScroll(scroll, p);
+      update();
     },
     onEnd() {
-      const target = over;
-      const drop = place;
+      const target = place;
       cleanup();
-      if (target) onDropOn?.({ key, target });
-      else if (drop) onDrop?.({ key, ...drop.result });
+      if (target) drop(target);
     },
     onCancel: cleanup,
     onClick: (p) => onClick?.(p),
     immediate,
   });
   function cleanup() {
+    document.removeEventListener('scroll', scrolled, true);
     row.classList.remove('dragging');
     for (const r of gone) r.classList.remove('drag-source');
     gone = [];
     lightTarget(over, null);
     over = null;
     place = null;
+    last = null;
     showLine(null);
     showGhost(label?.(row), null);
     dragging = false;
+    onEnd?.();
     const render = deferred;
     deferred = null;
     render?.();
@@ -155,14 +177,21 @@ export function sortable(container, { handle = null, indent = 0, depthOf = () =>
       const ref = rows[gap.index] || rows[gap.index - 1];
       const left = (ref?.left ?? box.left) + depth * indent + 6;
       return {
-        y: gap.y,
-        left,
-        width: (ref ? ref.left + ref.width : box.right) - left,
+        line: { y: gap.y, left, width: (ref ? ref.left + ref.width : box.right) - left },
         result: { index: gap.index, depth, ...resolveDrop(rows, gap.index, depth) },
       };
     };
     const lifted = () => [row, ...[...container.children].filter((r) => r !== row && r.dataset.key && hidden(key, r))];
-    drag(down, row, { key, label, gaps, targets, onDrop: onMove, onDropOn, immediate: !!handle, lifted });
+    drag(down, row, {
+      label,
+      lifted,
+      immediate: !!handle,
+      locate: (p) => {
+        const target = targetAt(targets, p, key);
+        return target ? { el: target.el, target } : gaps(p);
+      },
+      drop: (place) => (place.target ? onDropOn?.({ key, target: place.target }) : onMove?.({ key, ...place.result })),
+    });
   });
 }
 
@@ -178,6 +207,34 @@ export function draggable(container, { rows = '[data-key]', targets, label, onDr
     const row = down.target.closest(rows);
     if (!row || !container.contains(row)) return;
     if (down.target.closest('input, textarea, select, [contenteditable]')) return;
-    drag(down, row, { key: row.dataset.key, label, targets, onDropOn });
+    const key = row.dataset.key;
+    drag(down, row, {
+      label,
+      lifted: () => [],
+      locate: (p) => {
+        const target = targetAt(targets, p, key);
+        return target && { el: target.el, target };
+      },
+      drop: (place) => onDropOn?.({ key, target: place.target }),
+    });
   });
+}
+
+/**
+ * Drags `row` from a pointerdown where the app finds the drop itself (a page
+ * with several lists, days and a sidebar: GetDone). The listener on
+ * pointerdown and what may be dragged are the app's.
+ *   locate(point, previous)  { el?, line?: { y, left, width }, ... } or null:
+ *               el lights up (class drop-target), line shows where the row
+ *               lands; previous is the last answer (to keep a depth)
+ *   drop(place) dropped on a place locate gave
+ *   lifted()    rows that leave the list while dragged (default: the row)
+ *   label(row)  text of the ghost under the pointer (none: no ghost)
+ *   scroll      selector of the areas that scroll when the pointer nears
+ *               their top or bottom edge
+ *   onStart(), onEnd()  the drag started; it ended, dropped or cancelled
+ *               (before drop)
+ */
+export function dragTo(down, row, { locate, drop, lifted, label, scroll, onStart, onEnd }) {
+  drag(down, row, { locate, drop, lifted, label, scroll, onStart, onEnd });
 }

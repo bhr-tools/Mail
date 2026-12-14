@@ -1,13 +1,30 @@
 // Pointer gestures (from Calendar): click, drag (with a small threshold)
 // and, on touch screens, a long press before dragging so that swipes still
 // scroll. Holding Ctrl (or Alt / Cmd) during a drag turns a move into a copy;
-// the key can be pressed or released at any time before the drop.
+// the key can be pressed or released at any time before the drop. While a
+// drag runs and just after it, no context menu opens (a long press) and the
+// click that ends it is swallowed; the window losing focus cancels it.
 
 const THRESHOLD = 4; // px before a press becomes a drag
 const LONG_PRESS = 350; // ms on touch screens
 
 function preventScroll(e) {
   e.preventDefault();
+}
+
+function swallow(e) {
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+/** The click (and a late context menu) that ends a drag does nothing. */
+function swallowAfterDrag() {
+  window.addEventListener('click', swallow, true);
+  window.addEventListener('contextmenu', swallow, true);
+  setTimeout(() => {
+    window.removeEventListener('click', swallow, true);
+    window.removeEventListener('contextmenu', swallow, true);
+  }, 350);
 }
 
 /**
@@ -37,6 +54,7 @@ export function follow(down, { onStart, onMove, onEnd, onClick, onCancel, immedi
     dragging = true;
     try { target.setPointerCapture?.(down.pointerId); } catch { /* element gone */ }
     if (touch) document.addEventListener('touchmove', preventScroll, { passive: false });
+    window.addEventListener('contextmenu', swallow, true);
     document.body.classList.add('is-dragging');
     onStart?.(point(e));
   };
@@ -48,8 +66,11 @@ export function follow(down, { onStart, onMove, onEnd, onClick, onCancel, immedi
     window.removeEventListener('pointercancel', cancel);
     window.removeEventListener('keydown', key, true);
     window.removeEventListener('keyup', key, true);
+    window.removeEventListener('blur', cancel);
+    window.removeEventListener('contextmenu', swallow, true);
     document.removeEventListener('touchmove', preventScroll);
     document.body.classList.remove('is-dragging');
+    if (dragging) swallowAfterDrag();
   };
 
   function move(e) {
@@ -87,8 +108,7 @@ export function follow(down, { onStart, onMove, onEnd, onClick, onCancel, immedi
     if (e.key === 'Escape' && dragging) {
       e.preventDefault();
       e.stopPropagation();
-      cleanup();
-      onCancel?.();
+      cancel();
       return;
     }
     if (['Control', 'Alt', 'Meta'].includes(e.key)) {
@@ -110,4 +130,5 @@ export function follow(down, { onStart, onMove, onEnd, onClick, onCancel, immedi
   window.addEventListener('pointercancel', cancel);
   window.addEventListener('keydown', key, true);
   window.addEventListener('keyup', key, true);
+  window.addEventListener('blur', cancel);
 }
